@@ -1,0 +1,307 @@
+Manim Community v0.22.1
+
+[11/15/26 15:23:15] INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 0: Write(Text('1. Single Oscillator: Temporal Vibration Only')), etc.:   0%|          | 0/12 [00:00<?, ?it/s]
+Animation 0: Write(Text('1. Single Oscillator: Temporal Vibration Only')), etc.:  92%|#########1| 11/12 [00:00<00:00, 102.34it/s]
+                                                                                                                                 
+[11/15/26 15:23:16] INFO     Animation 0 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00000.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 1: Create(Line), etc.:   0%|          | 0/12 [00:00<?, ?it/s]
+                                                                       
+                    INFO     Animation 1 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00001.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Waiting 2:   0%|          | 0/83 [00:00<?, ?it/s]
+Waiting 2:  22%|##1       | 18/83 [00:00<00:00, 174.12it/s]
+Waiting 2:  45%|####4     | 37/83 [00:00<00:00, 177.91it/s]
+Waiting 2:  69%|######8   | 57/83 [00:00<00:00, 182.35it/s]
+Waiting 2:  92%|#########1| 76/83 [00:00<00:00, 177.63it/s]
+                                                           
+                    INFO     Animation 2 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00002.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 3: FadeOut(Text('1. Single Oscillator: Temporal Vibration Only')), etc.:   0%|          | 0/9 [00:00<?, ?it/s]
+Animation 3: FadeOut(Text('1. Single Oscillator: Temporal Vibration Only')), etc.:  89%|########8 | 8/9 [00:00<00:00, 71.75it/s]
+                                                                                                                                
+[11/15/26 15:23:17] INFO     Animation 3 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00003.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 4: Write(Text('2. Coupled 1D Mass-Spring Chain: Spatial Stencil')), etc.:   0%|          | 0/12 [00:00<?, ?it/s]
+Animation 4: Write(Text('2. Coupled 1D Mass-Spring Chain: Spatial Stencil')), etc.:  67%|######6   | 8/12 [00:00<00:00, 72.32it/s]
+                                                                                                                                  
+[11/15/26 15:23:18] INFO     Animation 4 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00004.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 5: Create(VGroup of 14 submobjects), etc.:   0%|          | 0/12 [00:00<?, ?it/s]
+Animation 5: Create(VGroup of 14 submobjects), etc.:  83%|########3 | 10/12 [00:00<00:00, 97.47it/s]
+                                                                                                    
+                    INFO     Animation 5 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00005.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Waiting 6:   0%|          | 0/51 [00:00<?, ?it/s]
+Waiting 6:   8%|7         | 4/51 [00:00<00:01, 38.65it/s]
+Waiting 6:  16%|#5        | 8/51 [00:00<00:01, 38.53it/s]
+Waiting 6:  24%|##3       | 12/51 [00:00<00:01, 38.10it/s]
+Waiting 6:  31%|###1      | 16/51 [00:00<00:00, 37.85it/s]
+Waiting 6:  39%|###9      | 20/51 [00:00<00:00, 37.58it/s]
+Waiting 6:  47%|####7     | 24/51 [00:00<00:00, 37.66it/s]
+Waiting 6:  55%|#####4    | 28/51 [00:00<00:00, 37.69it/s]
+Waiting 6:  63%|######2   | 32/51 [00:00<00:00, 37.31it/s]
+Waiting 6:  71%|#######   | 36/51 [00:00<00:00, 37.36it/s]
+Waiting 6:  78%|#######8  | 40/51 [00:01<00:00, 37.17it/s]
+Waiting 6:  86%|########6 | 44/51 [00:01<00:00, 36.75it/s]
+Waiting 6:  94%|#########4| 48/51 [00:01<00:00, 36.30it/s]
+                                                          
+[11/15/26 15:23:19] INFO     Animation 6 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00006.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 7: FadeOut(VGroup of 14 submobjects), etc.:   0%|          | 0/14 [00:00<?, ?it/s]
+Animation 7: FadeOut(VGroup of 14 submobjects), etc.:  57%|#####7    | 8/14 [00:00<00:00, 79.34it/s]
+                                                                                                    
+[11/15/26 15:23:20] INFO     Animation 7 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00007.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 8: GrowArrow(Arrow), etc.:   0%|          | 0/18 [00:00<?, ?it/s]
+                                                                           
+                    INFO     Animation 8 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00008.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+                    INFO     Animation 9 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00009.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 10: FadeOut(VGroup of 8 submobjects), etc.:   0%|          | 0/12 [00:00<?, ?it/s]
+                                                                                            
+                    INFO     Animation 10 : Partial    scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00010.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 11: FadeIn(VGroup of 14 submobjects), etc.:   0%|          | 0/12 [00:00<?, ?it/s]
+Animation 11: FadeIn(VGroup of 14 submobjects), etc.:  42%|####1     | 5/12 [00:00<00:00, 44.32it/s]
+Animation 11: FadeIn(VGroup of 14 submobjects), etc.:  83%|########3 | 10/12 [00:00<00:00, 43.72it/s]
+                                                                                                     
+[11/15/26 15:23:21] INFO     Animation 11 : Partial    scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00011.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Waiting 12:   0%|          | 0/24 [00:00<?, ?it/s]
+Waiting 12:  25%|##5       | 6/24 [00:00<00:00, 54.25it/s]
+Waiting 12:  50%|#####     | 12/24 [00:00<00:00, 54.16it/s]
+Waiting 12:  75%|#######5  | 18/24 [00:00<00:00, 54.10it/s]
+Waiting 12: 100%|##########| 24/24 [00:00<00:00, 53.72it/s]
+                                                           
+                    INFO     Animation 12 : Partial    scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00012.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 13: FadeOut(VectorizedPoint), etc.:   0%|          | 0/9 [00:00<?, ?it/s]
+Animation 13: FadeOut(VectorizedPoint), etc.:  56%|#####5    | 5/9 [00:00<00:00, 40.61it/s]
+                                                                                           
+[11/15/26 15:23:22] INFO     Animation 13 : Partial    scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00013.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 14: Write(Text('3. Continuum Limit: Shrinking Grid Spacing (\u0394x \u2192 0)')), etc.:   0%|          | 0/12 [00:00<?, ?it/s]
+                                                                                                                              
+[11/15/26 15:23:23] INFO     Animation 14 : Partial    scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00014.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 15: Create(Axes of 2 submobjects), etc.:   0%|          | 0/12 [00:00<?, ?it/s]
+Animation 15: Create(Axes of 2 submobjects), etc.:  92%|#########1| 11/12 [00:00<00:00, 108.93it/s]
+                                                                                                   
+                    INFO     Animation 15 : Partial    scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00015.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Waiting 16:   0%|          | 0/83 [00:00<?, ?it/s]
+Waiting 16:  27%|##6       | 22/83 [00:00<00:00, 219.23it/s]
+Waiting 16:  53%|#####3    | 44/83 [00:00<00:00, 213.74it/s]
+Waiting 16:  80%|#######9  | 66/83 [00:00<00:00, 207.76it/s]
+                                                            
+[11/15/26 15:23:24] INFO     Animation 16 : Partial    scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00016.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 17: FadeOut(Text('3. Continuum Limit: Shrinking Grid Spacing (\u0394x \u2192 0)')), etc.:   0%|          | 0/9 [00:00<?, ?it/s]
+Animation 17: FadeOut(Text('3. Continuum Limit: Shrinking Grid Spacing (\u0394x \u2192 0)')), etc.:  56%|#####5    | 5/9 [00:00<00:00, 41.46it/s]
+                                                                                                                                       
+                    INFO     Animation 17 : Partial    scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00017.mp4'                            
+[11/15/26 15:23:25] INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 18: Write(Text('4. Particle Displacement \u03c8(x,t) to Acoustic Pressure p(x,t)')), etc.:   0%|          | 0/12 [00:00<?, ?it/s]
+Animation 18: Write(Text('4. Particle Displacement \u03c8(x,t) to Acoustic Pressure p(x,t)')), etc.:  83%|########3 | 10/12 [00:00<00:00, 92.42it/s]
+                                                                                                                                               
+                    INFO     Animation 18 : Partial    scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00018.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Animation 19: Create(SurroundingRectangle), etc.:   0%|          | 0/12 [00:00<?, ?it/s]
+Animation 19: Create(SurroundingRectangle), etc.:  75%|#######5  | 9/12 [00:00<00:00, 84.74it/s]
+                                                                                                
+[11/15/26 15:23:26] INFO     Animation 19 : Partial    scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00019.mp4'                            
+                    INFO     Caching disabled.             cairo_renderer.py:89
+
+Waiting 20:   0%|          | 0/87 [00:00<?, ?it/s]
+Waiting 20:   2%|2         | 2/87 [00:00<00:05, 15.34it/s]
+Waiting 20:   5%|4         | 4/87 [00:00<00:06, 12.85it/s]
+Waiting 20:   7%|6         | 6/87 [00:00<00:05, 14.11it/s]
+Waiting 20:   9%|9         | 8/87 [00:00<00:05, 15.68it/s]
+Waiting 20:  11%|#1        | 10/87 [00:00<00:04, 16.24it/s]
+Waiting 20:  14%|#3        | 12/87 [00:00<00:04, 17.02it/s]
+Waiting 20:  17%|#7        | 15/87 [00:00<00:04, 16.91it/s]
+Waiting 20:  20%|#9        | 17/87 [00:01<00:04, 15.84it/s]
+Waiting 20:  22%|##1       | 19/87 [00:01<00:04, 15.03it/s]
+Waiting 20:  24%|##4       | 21/87 [00:01<00:04, 14.01it/s]
+Waiting 20:  26%|##6       | 23/87 [00:01<00:04, 13.57it/s]
+Waiting 20:  29%|##8       | 25/87 [00:01<00:04, 14.26it/s]
+Waiting 20:  31%|###1      | 27/87 [00:01<00:04, 14.08it/s]
+Waiting 20:  33%|###3      | 29/87 [00:01<00:03, 14.62it/s]
+Waiting 20:  37%|###6      | 32/87 [00:02<00:03, 16.52it/s]
+Waiting 20:  40%|####      | 35/87 [00:02<00:02, 18.27it/s]
+Waiting 20:  44%|####3     | 38/87 [00:02<00:02, 19.58it/s]
+Waiting 20:  46%|####5     | 40/87 [00:02<00:02, 18.99it/s]
+Waiting 20:  49%|####9     | 43/87 [00:02<00:02, 19.90it/s]
+Waiting 20:  53%|#####2    | 46/87 [00:02<00:01, 20.78it/s]
+Waiting 20:  56%|#####6    | 49/87 [00:02<00:01, 22.21it/s]
+Waiting 20:  60%|#####9    | 52/87 [00:03<00:01, 20.11it/s]
+Waiting 20:  63%|######3   | 55/87 [00:03<00:01, 18.21it/s]
+Waiting 20:  66%|######5   | 57/87 [00:03<00:01, 17.06it/s]
+Waiting 20:  68%|######7   | 59/87 [00:03<00:01, 15.83it/s]
+Waiting 20:  71%|#######1  | 62/87 [00:03<00:01, 16.39it/s]
+Waiting 20:  74%|#######3  | 64/87 [00:03<00:01, 16.78it/s]
+Waiting 20:  77%|#######7  | 67/87 [00:03<00:01, 19.26it/s]
+Waiting 20:  82%|########1 | 71/87 [00:04<00:00, 23.27it/s]
+Waiting 20:  86%|########6 | 75/87 [00:04<00:00, 27.07it/s]
+Waiting 20:  92%|#########1| 80/87 [00:04<00:00, 31.45it/s]
+Waiting 20:  98%|#########7| 85/87 [00:04<00:00, 34.70it/s]
+                                                           
+[11/15/26 15:23:30] INFO     Animation 20 : Partial    scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\partial_movie_fil                         
+                             es\MassSpringToAcousticWa                         
+                             ve\uncached_00020.mp4'                            
+                    INFO     Combining to Movie file.  scene_file_writer.py:877
+[11/15/26 15:23:31] INFO                               scene_file_writer.py:999
+                             File ready at                                     
+                             'C:\repo\wave\media\video                         
+                             s\acoustic_derivation_sim                         
+                             \480p15\MassSpringToAcous                         
+                             ticWave.mp4'                                      
+                                                                               
+                    INFO     Rendered MassSpringToAcousticWave   manager.py:226
+                             Played 21 animations                              

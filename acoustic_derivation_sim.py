@@ -202,10 +202,10 @@ class MassSpringToAcousticWave(Scene):
 
         chain_y = 0.65
         x_left = -5.5
-        scale_disp = 0.55  # Visual scaling for longitudinal displacement
+        scale_disp = 0.38  # Keep compression visible without letting neighboring masses overlap
         focus_idx = 6      # Highlighted mass "i"
 
-        springs = VGroup(*[VMobject(color=GREY_B, stroke_width=2.5) for _ in range(n_chain - 1)])
+        springs = VGroup(*[VMobject(color=GREY_B, stroke_width=3.0) for _ in range(n_chain - 1)])
         masses = VGroup()
         for i in range(n_chain):
             col = YELLOW_C if i == focus_idx else BLUE_D
@@ -213,6 +213,10 @@ class MassSpringToAcousticWave(Scene):
             masses.add(Circle(radius=rad, fill_color=col, fill_opacity=0.95, stroke_color=WHITE, stroke_width=1.5))
 
         i_label = MathTex("m_i", font_size=26, color=YELLOW_C)
+        strain_legend = VGroup(
+            Text("compressed", font_size=17, color=RED_C),
+            Text("stretched", font_size=17, color=BLUE_C),
+        ).arrange(RIGHT, buff=0.45).move_to([3.9, 1.25, 0])
 
         # Lower plot for discrete displacement psi_i
         ax = Axes(
@@ -234,6 +238,35 @@ class MassSpringToAcousticWave(Scene):
             tau = (t - t0) / 0.28
             return -0.85 * tau * np.exp(-0.5 * tau ** 2) if t < 2.5 else 0.0
 
+        def make_spring_updater(index):
+            def update_spring(mob):
+                p1 = masses[index].get_right()
+                p2 = masses[index + 1].get_left()
+                equilibrium_gap = (
+                    solver.x_eq[index + 1] - solver.x_eq[index]
+                    - masses[index].width / 2.0
+                    - masses[index + 1].width / 2.0
+                )
+                visual_extension = scale_disp * (solver.psi[index + 1] - solver.psi[index])
+                strain = visual_extension / equilibrium_gap
+                strain_strength = min(abs(strain) / 0.25, 1.0)
+                if strain < -0.02:
+                    strain_color = interpolate_color(GREY_B, RED, strain_strength)
+                elif strain > 0.02:
+                    strain_color = interpolate_color(GREY_B, BLUE, strain_strength)
+                else:
+                    strain_color = GREY_B
+
+                mob.set_points_as_corners(
+                    make_spring_vertices(p1, p2, coils=6, radius=0.11)
+                )
+                mob.set_stroke(
+                    color=strain_color,
+                    width=3.0 + 1.5 * strain_strength,
+                )
+
+            return update_spring
+
         def update_chain(mob, dt):
             solver.step(dt, source_fn=source_wavelet, substeps=10)
 
@@ -242,11 +275,6 @@ class MassSpringToAcousticWave(Scene):
                 masses[i].move_to([px, chain_y, 0])
 
             i_label.next_to(masses[focus_idx], UP, buff=0.15)
-
-            for i in range(n_chain - 1):
-                p1 = masses[i].get_right()
-                p2 = masses[i + 1].get_left()
-                springs[i].set_points_as_corners(make_spring_vertices(p1, p2, coils=5, radius=0.11))
 
             pts = []
             for i in range(n_chain):
@@ -259,28 +287,146 @@ class MassSpringToAcousticWave(Scene):
                 pts.append(top_pt)
             envelope.set_points_as_corners(pts)
 
+        simulation_driver = VectorizedPoint()
+        self.add(simulation_driver)
         update_chain(masses, 0.0)
+        spring_updaters = [make_spring_updater(i) for i in range(n_chain - 1)]
+        for spring, updater in zip(springs, spring_updaters):
+            updater(spring)
         self.play(Write(title), FadeIn(eq), run_time=0.8)
         self.play(
-            Create(springs), FadeIn(masses), FadeIn(i_label),
+            Create(springs), FadeIn(masses), FadeIn(i_label), FadeIn(strain_legend),
             Create(ax), FadeIn(ax_label), Create(stems), FadeIn(dots), Create(envelope),
             run_time=0.8
         )
-        masses.add_updater(update_chain)
-        self.wait(5.8)
-        masses.remove_updater(update_chain)
+        for spring, updater in zip(springs, spring_updaters):
+            spring.add_updater(updater)
+        simulation_driver.add_updater(update_chain)
+
+        # Pause at the first negative minimum of psi_i, then isolate its two spring forces.
+        arrival_time = 3.4
+        self.wait(arrival_time)
+        simulation_driver.remove_updater(update_chain)
+        for spring, updater in zip(springs, spring_updaters):
+            spring.remove_updater(updater)
+
+        other_masses = VGroup(*[
+            masses[index] for index in range(n_chain) if index != focus_idx
+        ])
+        other_springs = VGroup(*[
+            springs[index]
+            for index in range(n_chain - 1)
+            if index not in (focus_idx - 1, focus_idx)
+        ])
+        plot_group = VGroup(ax, ax_label, stems, dots, envelope)
+        focus_triplet = VGroup(
+            springs[focus_idx - 1], masses[focus_idx], springs[focus_idx], i_label
+        )
+        focus_center = focus_triplet.get_center().copy()
+
+        self.play(
+            FadeOut(other_masses), FadeOut(other_springs),
+            FadeOut(plot_group), FadeOut(strain_legend),
+            focus_triplet.animate.move_to([0, 0.15, 0]),
+            run_time=0.9,
+        )
+
+        mass_center = masses[focus_idx].get_center()
+        right_origin = mass_center + UP * 0.62
+        left_origin = mass_center + DOWN * 0.62
+
+        right_neighbor_arrow = Arrow(
+            right_origin, right_origin + RIGHT * 1.35,
+            buff=0, color=BLUE_C, stroke_width=5,
+        )
+        right_self_arrow = Arrow(
+            right_origin, right_origin + LEFT * 1.35,
+            buff=0, color=RED_C, stroke_width=5,
+        )
+        left_neighbor_arrow = Arrow(
+            left_origin, left_origin + LEFT * 1.35,
+            buff=0, color=ORANGE, stroke_width=5,
+        )
+        left_self_arrow = Arrow(
+            left_origin, left_origin + RIGHT * 1.35,
+            buff=0, color=RED_C, stroke_width=5,
+        )
+
+        right_neighbor_label = MathTex(r"K\psi_{i+1}", font_size=25, color=BLUE_C)
+        right_neighbor_label.next_to(right_neighbor_arrow, UP, buff=0.08)
+        right_self_label = MathTex(r"-K\psi_i", font_size=25, color=RED_C)
+        right_self_label.next_to(right_self_arrow, UP, buff=0.08)
+        left_neighbor_label = MathTex(r"K\psi_{i-1}", font_size=25, color=ORANGE)
+        left_neighbor_label.next_to(left_neighbor_arrow, DOWN, buff=0.08)
+        left_self_label = MathTex(r"-K\psi_i", font_size=25, color=RED_C)
+        left_self_label.next_to(left_self_arrow, DOWN, buff=0.08)
+
+        force_diagram = VGroup(
+            right_neighbor_arrow, right_self_arrow,
+            left_neighbor_arrow, left_self_arrow,
+            right_neighbor_label, right_self_label,
+            left_neighbor_label, left_self_label,
+        )
+
+        self.play(
+            GrowArrow(right_neighbor_arrow), GrowArrow(right_self_arrow),
+            GrowArrow(left_neighbor_arrow), GrowArrow(left_self_arrow),
+            FadeIn(right_neighbor_label), FadeIn(right_self_label),
+            FadeIn(left_neighbor_label), FadeIn(left_self_label),
+            run_time=1.2,
+        )
+        self.wait(2.2)
+
+        self.play(
+            FadeOut(force_diagram),
+            focus_triplet.animate.move_to(focus_center),
+            run_time=0.8,
+        )
+
+        resume_fade_time = 0.8
+        for spring, updater in zip(springs, spring_updaters):
+            spring.add_updater(updater)
+        simulation_driver.add_updater(update_chain)
+        self.play(
+            FadeIn(other_masses, suspend_mobject_updating=False),
+            FadeIn(other_springs, suspend_mobject_updating=False),
+            FadeIn(plot_group, suspend_mobject_updating=False),
+            FadeIn(strain_legend, suspend_mobject_updating=False),
+            run_time=resume_fade_time,
+        )
+        self.wait(5.8 - arrival_time - resume_fade_time)
+        simulation_driver.remove_updater(update_chain)
+        for spring, updater in zip(springs, spring_updaters):
+            spring.remove_updater(updater)
 
     # -------------------------------------------------------------------------
     # ACT 3: Continuum Limit (dx -> 0 with invariant c = sqrt(kappa / rho))
     # -------------------------------------------------------------------------
     def act_3_continuum_limit(self):
-        title = Text("3. Continuum Limit: Shrinking Grid Spacing (Δx → 0)", font_size=28, color=BLUE_B).to_edge(UP, buff=0.35)
-        eq = MathTex(
+        title = Text("3. Continuum Limit: Shrinking Grid Spacing (Δx → 0)", font_size=27, color=BLUE_B).to_edge(UP, buff=0.25)
+        discrete_eq = MathTex(
+            r"m\frac{d^2\psi_i}{dt^2}"
+            r"=K(\psi_{i+1}-2\psi_i+\psi_{i-1})",
+            font_size=28,
+        ).next_to(title, DOWN, buff=0.12)
+        velocity_tex = r"c = \sqrt{\frac{\kappa}{\rho}}"
+        continuum_eq = MathTex(
             r"\rho = \frac{m}{A\Delta x}, \quad \kappa = \frac{K\Delta x}{A} \implies "
-            r"\rho\frac{\partial^2\psi}{\partial t^2} = \kappa\frac{\partial^2\psi}{\partial x^2} "
-            r"\quad \left(c = \sqrt{\frac{\kappa}{\rho}}\right)",
-            font_size=29
-        ).next_to(title, DOWN, buff=0.2)
+            r"\frac{\partial^2\psi}{\partial t^2} = c^2\frac{\partial^2\psi}{\partial x^2} "
+            r"\quad c = \sqrt{\frac{\kappa}{\rho}}",
+            font_size=25,
+            substrings_to_isolate=[velocity_tex],
+        ).move_to([0, 2.05, 0])
+        velocity_term = continuum_eq.get_part_by_tex(velocity_tex)
+        velocity_term.set_color(YELLOW_C)
+        velocity_box = SurroundingRectangle(
+            velocity_term,
+            color=YELLOW_C,
+            buff=0.08,
+            stroke_width=2.5,
+        )
+        missing_label = Text("this is what is missing", font_size=16, color=YELLOW_C)
+        missing_label.next_to(velocity_box, DOWN, buff=0.06)
 
         # Two solvers sharing the EXACT same macroscopic (rho, kappa), differing only in N
         solver_coarse = CoupledChainSolver(n_masses=14, length=10.0, rho=1.0, kappa=6.25)
@@ -289,17 +435,17 @@ class MassSpringToAcousticWave(Scene):
         ax_coarse = Axes(
             x_range=[0, 10, 1], y_range=[-1.1, 1.1, 0.5], x_length=10.5, y_length=1.8,
             axis_config={"include_tip": False, "color": GREY_B}
-        ).shift(UP * 0.45)
+        ).shift(UP * 0.15)
         lbl_coarse = Text("Coarse Discrete Chain (N = 14, Large Δx)", font_size=20, color=ORANGE).next_to(ax_coarse, UP, buff=0.1).align_to(ax_coarse, LEFT)
 
         ax_fine = Axes(
             x_range=[0, 10, 1], y_range=[-1.1, 1.1, 0.5], x_length=10.5, y_length=1.8,
             axis_config={"include_tip": False, "color": GREY_B}
-        ).shift(DOWN * 2.15)
+        ).shift(DOWN * 2.35)
         lbl_fine = Text("Continuum Limit (N = 100, Δx → 0): Smooth PDE Solution", font_size=20, color=TEAL_B).next_to(ax_fine, UP, buff=0.1).align_to(ax_fine, LEFT)
 
-        coarse_line = VMobject(color=ORANGE, stroke_width=2.5)
-        coarse_dots = VGroup(*[Dot(radius=0.055, color=ORANGE) for _ in range(solver_coarse.N)])
+        coarse_line = VMobject(color=ORANGE, stroke_width=3.0)
+        coarse_dots = VGroup(*[Dot(radius=0.065, color=ORANGE) for _ in range(solver_coarse.N)])
         fine_curve = VMobject(color=TEAL_B, stroke_width=3.5)
 
         def ricker_source(t):
@@ -320,16 +466,23 @@ class MassSpringToAcousticWave(Scene):
             pts_f = [ax_fine.c2p(solver_fine.x_eq[i], solver_fine.psi[i]) for i in range(solver_fine.N)]
             fine_curve.set_points_as_corners(pts_f)
 
-        update_limit(fine_curve, 0.0)
-        self.play(Write(title), FadeIn(eq), run_time=0.8)
+        simulation_driver = VectorizedPoint()
+        self.add(simulation_driver)
+        update_limit(simulation_driver, 0.0)
+        self.play(Write(title), FadeIn(discrete_eq), run_time=0.8)
+        self.play(
+            FadeIn(continuum_eq), Create(velocity_box), FadeIn(missing_label),
+            run_time=0.8,
+        )
+        self.play(Indicate(velocity_term, color=YELLOW_C), run_time=0.6)
         self.play(
             Create(ax_coarse), FadeIn(lbl_coarse), Create(coarse_line), FadeIn(coarse_dots),
             Create(ax_fine), FadeIn(lbl_fine), Create(fine_curve),
             run_time=0.8
         )
-        fine_curve.add_updater(update_limit)
+        simulation_driver.add_updater(update_limit)
         self.wait(5.5)
-        fine_curve.remove_updater(update_limit)
+        simulation_driver.remove_updater(update_limit)
 
     # -------------------------------------------------------------------------
     # ACT 4: Particle Displacement psi(x,t) -> Acoustic Pressure p(x,t)

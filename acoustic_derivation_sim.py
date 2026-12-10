@@ -85,6 +85,9 @@ class MassSpringToAcousticWave(Scene):
         self.clear_stage()
 
         self.act_2_discrete_coupled_chain()
+        self.clear_stage()
+
+        self.act_3_continuum_limit()
 
     def clear_stage(self):
         for m in self.mobjects:
@@ -679,4 +682,90 @@ class MassSpringToAcousticWave(Scene):
         simulation_driver.remove_updater(update_chain)
         for spring, updater in zip(springs, spring_updaters):
             spring.remove_updater(updater)
+
+    # -------------------------------------------------------------------------
+    # ACT 3: Continuum Limit (dx -> 0 with invariant c = sqrt(kappa / rho))
+    # -------------------------------------------------------------------------
+    def act_3_continuum_limit(self):
+        title = Text("3. Super fine chain", font_size=27, color=BLUE_B).to_edge(UP, buff=0.25)
+        discrete_eq = MathTex(
+            r"m\frac{d^2u_i}{dt^2}"
+            r"=K(u_{i+1}-2u_i+u_{i-1})",
+            font_size=28,
+        ).next_to(title, DOWN, buff=0.12)
+        velocity_tex = r"v = \sqrt{\frac{\kappa}{\rho}}"
+        continuum_eq = MathTex(
+            r"\rho = \frac{m}{A\Delta x}, \quad \kappa = \frac{K\Delta x}{A} \implies "
+            r"\frac{\partial^2u}{\partial t^2} = c^2\frac{\partial^2u}{\partial x^2} "
+            r"\quad v = \sqrt{\frac{\kappa}{\rho}}",
+            font_size=25,
+            substrings_to_isolate=[velocity_tex],
+        ).move_to([0, 2.05, 0])
+        velocity_term = continuum_eq.get_part_by_tex(velocity_tex)
+        velocity_term.set_color(YELLOW_C)
+        velocity_box = SurroundingRectangle(
+            velocity_term,
+            color=YELLOW_C,
+            buff=0.08,
+            stroke_width=2.5,
+        )
+        missing_label = Text("We only Need this!", font_size=16, color=YELLOW_C)
+        missing_label.next_to(velocity_box, DOWN, buff=0.06)
+
+        # Two solvers sharing the EXACT same macroscopic (rho, kappa), differing only in N
+        solver_coarse = CoupledChainSolver(n_masses=14, length=10.0, rho=1.0, kappa=6.25)
+        solver_fine = CoupledChainSolver(n_masses=100, length=10.0, rho=1.0, kappa=6.25)
+
+        ax_coarse = Axes(
+            x_range=[0, 10, 1], y_range=[-1.1, 1.1, 0.5], x_length=10.5, y_length=1.8,
+            axis_config={"include_tip": False, "color": GREY_B}
+        ).shift(UP * 0.15)
+        lbl_coarse = Text("Coarse Discrete Chain", font_size=20, color=ORANGE).next_to(ax_coarse, UP, buff=0.1).align_to(ax_coarse, LEFT)
+
+        ax_fine = Axes(
+            x_range=[0, 10, 1], y_range=[-1.1, 1.1, 0.5], x_length=10.5, y_length=1.8,
+            axis_config={"include_tip": False, "color": GREY_B}
+        ).shift(DOWN * 2.35)
+        lbl_fine = Text("Superfine chain", font_size=20, color=TEAL_B).next_to(ax_fine, UP, buff=0.1).align_to(ax_fine, LEFT)
+
+        coarse_line = VMobject(color=ORANGE, stroke_width=3.0)
+        coarse_dots = VGroup(*[Dot(radius=0.065, color=ORANGE) for _ in range(solver_coarse.N)])
+        fine_curve = VMobject(color=TEAL_B, stroke_width=3.5)
+        live_limit_group = VGroup(coarse_line, coarse_dots, fine_curve)
+
+        def ricker_source(t):
+            f0 = 1.1
+            t0 = 1.0
+            arg = (np.pi * f0 * (t - t0)) ** 2
+            return 0.9 * (1.0 - 2.0 * arg) * np.exp(-arg) if t < 2.2 else 0.0
+
+        def update_limit(mob, dt):
+            solver_coarse.step(dt, source_fn=ricker_source, substeps=12)
+            solver_fine.step(dt, source_fn=ricker_source, substeps=16)
+
+            pts_c = [ax_coarse.c2p(solver_coarse.x_eq[i], solver_coarse.u[i]) for i in range(solver_coarse.N)]
+            coarse_line.set_points_as_corners(pts_c)
+            for i, pt in enumerate(pts_c):
+                coarse_dots[i].move_to(pt)
+
+            pts_f = [ax_fine.c2p(solver_fine.x_eq[i], solver_fine.u[i]) for i in range(solver_fine.N)]
+            fine_curve.set_points_as_corners(pts_f)
+
+        update_limit(live_limit_group, 0.0)
+        self.play(Write(title), FadeIn(discrete_eq), run_time=0.8)
+        self.play(
+            FadeIn(continuum_eq), Create(velocity_box), FadeIn(missing_label),
+            run_time=0.8,
+        )
+        self.play(Indicate(velocity_term, color=YELLOW_C), run_time=0.6)
+        self.play(
+            Create(ax_coarse), FadeIn(lbl_coarse), Create(coarse_line), FadeIn(coarse_dots),
+            Create(ax_fine), FadeIn(lbl_fine), Create(fine_curve),
+            run_time=0.8
+        )
+        self.add(live_limit_group)
+        live_limit_group.add_updater(update_limit)
+        self.wait(5.5)
+        live_limit_group.remove_updater(update_limit)
+
 

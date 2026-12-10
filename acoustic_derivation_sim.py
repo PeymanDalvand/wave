@@ -92,47 +92,80 @@ class MassSpringToAcousticWave(Scene):
         self.play(*[FadeOut(m) for m in self.mobjects], run_time=0.6)
 
     # -------------------------------------------------------------------------
-    # ACT 1: Single Mass-Spring Oscillator (Temporal Only)
+    # ACT 1: Single Mass-Spring Oscillator (Amplitude = Distance from Rest -> Graph)
     # -------------------------------------------------------------------------
     def act_1_single_oscillator(self):
-        title = Text("1. Single Oscillator: Temporal Vibration Only", font_size=28, color=BLUE_B).to_edge(UP, buff=0.35)
+        title = Text("1. Single Oscillator: Amplitude & Temporal Vibration", font_size=28, color=BLUE_B).to_edge(
+            UP, buff=0.30
+        )
         eq = MathTex(
             r"F = ma \implies m\frac{d^2u}{dt^2} = -Ku",
-            font_size=34
-        ).next_to(title, DOWN, buff=0.2)
+            font_size=33,
+        ).next_to(title, DOWN, buff=0.16)
         mappings = VGroup()
         for symbol, substitution, color in (
             ("F", "-Ku", RED_C),
             ("a", r"\frac{d^2u}{dt^2}", BLUE_B),
         ):
-            source = MathTex(symbol, font_size=27, color=color)
-            target = MathTex(substitution, font_size=27, color=color)
-            box = SurroundingRectangle(target, color=color, buff=0.10, stroke_width=2)
-            arrow = Arrow(LEFT * 0.28, RIGHT * 0.28, buff=0, color=color, stroke_width=3)
-            mappings.add(VGroup(source, arrow, VGroup(box, target)).arrange(RIGHT, buff=0.17))
-        mappings.arrange(RIGHT, buff=1.0).next_to(eq, DOWN, buff=0.22)
+            source = MathTex(symbol, font_size=26, color=color)
+            target = MathTex(substitution, font_size=26, color=color)
+            box = SurroundingRectangle(target, color=color, buff=0.09, stroke_width=2)
+            arrow = Arrow(LEFT * 0.26, RIGHT * 0.26, buff=0, color=color, stroke_width=3)
+            mappings.add(VGroup(source, arrow, VGroup(box, target)).arrange(RIGHT, buff=0.16))
+        mappings.arrange(RIGHT, buff=0.95).next_to(eq, DOWN, buff=0.18)
 
-        # Physical anchor wall & equilibrium line
-        wall_x = -5.2
-        eq_x = -2.2
-        center_y = -0.3
+        # Physical anchor wall & Resting Position (u = 0)
+        wall_x = -5.45
+        eq_x = -2.35
+        center_y = -0.58
+        amp = 1.10
+        omega = 3.2
 
         wall = Line([wall_x, center_y - 1.0, 0], [wall_x, center_y + 1.0, 0], stroke_width=6, color=GREY_B)
-        eq_dashed = DashedLine([eq_x, center_y - 1.4, 0], [eq_x, center_y + 1.4, 0], color=GREY_C, stroke_opacity=0.6)
-        eq_label = MathTex(r"x_0", font_size=26, color=GREY_C).next_to(eq_dashed, DOWN, buff=0.15)
+        eq_dashed = DashedLine(
+            [eq_x, center_y - 1.42, 0],
+            [eq_x, center_y + 1.22, 0],
+            color=GREY_A,
+            stroke_width=2.2,
+            stroke_opacity=0.80,
+            dash_length=0.09,
+        )
+        eq_label = VGroup(
+            Text("Resting Position", font_size=15, color=GREY_A),
+            MathTex(r"x_0 \;(u = 0)", font_size=21, color=GREY_B),
+        ).arrange(DOWN, buff=0.05).next_to(eq_dashed, DOWN, buff=0.08)
 
-        state = {"u": 1.1, "v": 0.0, "t": 0.0, "omega": 3.2, "history": []}
+        # Symmetric +/- Amplitude turnaround markers around the resting position
+        disp_y = center_y - 0.72
+        plus_a_phys_tick = DashedLine(
+            [eq_x + amp, disp_y - 0.18, 0], [eq_x + amp, center_y + 0.45, 0],
+            color=TEAL_A, stroke_width=1.6, stroke_opacity=0.55, dash_length=0.07,
+        )
+        minus_a_phys_tick = DashedLine(
+            [eq_x - amp, disp_y - 0.18, 0], [eq_x - amp, center_y + 0.45, 0],
+            color=ORANGE, stroke_width=1.6, stroke_opacity=0.55, dash_length=0.07,
+        )
+        plus_a_phys_lbl = MathTex("+A", font_size=21, color=TEAL_A).move_to([eq_x + amp + 0.28, disp_y, 0])
+        minus_a_phys_lbl = MathTex("-A", font_size=21, color=ORANGE).move_to([eq_x - amp - 0.28, disp_y, 0])
+
+        # Start at rest (u = 0), then pull out to u = +A before releasing!
+        state = {"u": 0.0, "t": 0.0}
 
         front = Square(side_length=0.75, fill_color=BLUE_D, fill_opacity=1, stroke_color=BLUE_B, stroke_width=1.5)
         depth = RIGHT * 0.18 + UP * 0.14
         upper_left, upper_right = front.get_corner(UL), front.get_corner(UR)
         lower_right = front.get_corner(DR)
-        top = Polygon(upper_left, upper_right, upper_right + depth, upper_left + depth,
-                      fill_color=BLUE_C, fill_opacity=1, stroke_color=BLUE_B, stroke_width=1.5)
-        side = Polygon(upper_right, lower_right, lower_right + depth, upper_right + depth,
-                       fill_color=BLUE_E, fill_opacity=1, stroke_color=BLUE_B, stroke_width=1.5)
+        top = Polygon(
+            upper_left, upper_right, upper_right + depth, upper_left + depth,
+            fill_color=BLUE_C, fill_opacity=1, stroke_color=BLUE_B, stroke_width=1.5,
+        )
+        side = Polygon(
+            upper_right, lower_right, lower_right + depth, upper_right + depth,
+            fill_color=BLUE_E, fill_opacity=1, stroke_color=BLUE_B, stroke_width=1.5,
+        )
         mass_label = MathTex("m", font_size=28).move_to(front)
-        mass_box = VGroup(top, side, front, mass_label)
+        center_pin = Dot(front.get_bottom(), radius=0.048, color=YELLOW_C)
+        mass_box = VGroup(top, side, front, mass_label, center_pin)
         mass_box.shift(np.array([eq_x + state["u"], center_y, 0]) - front.get_center())
 
         spring = VGroup(
@@ -156,12 +189,13 @@ class MassSpringToAcousticWave(Scene):
 
         update_coil()
 
+        # Restoring Force vector above the mass
         force_shaft = VMobject(stroke_color=RED_C, stroke_width=3)
         force_head = VMobject(fill_color=RED_C, fill_opacity=1, stroke_width=0)
         force_arrow = VGroup(force_shaft, force_head)
-        force_label = MathTex(r"F = -Ku", font_size=26, color=RED_C)
+        force_label = MathTex(r"F = -Ku", font_size=25, color=RED_C)
 
-        def update_force_arrow(curr_x):
+        def update_force_arrow(curr_x: float):
             signed_length = -0.55 * state["u"]
             direction = RIGHT if signed_length >= 0 else LEFT
             length = abs(signed_length)
@@ -174,56 +208,199 @@ class MassSpringToAcousticWave(Scene):
             force_shaft.set_stroke(opacity=visible)
             force_head.set_points_as_corners([tip, base + UP * 0.05, base + DOWN * 0.05, tip])
             force_head.set_fill(opacity=visible)
-            force_label.next_to((start + tip) / 2, UP, buff=0.16)
+            force_label.next_to((start + tip) / 2, UP, buff=0.14)
+            force_label.set_opacity(visible)
 
-        update_force_arrow(eq_x + state["u"])
-
-        # Time-history axes on the right
+        # Time-history axes on the right (1:1 vertical scale with physical horizontal u!)
         ax = Axes(
             x_range=[0, 6, 1],
             y_range=[-1.5, 1.5, 0.5],
-            x_length=5.5,
-            y_length=3.0,
+            x_length=5.35,
+            y_length=2.85,
             axis_config={"include_tip": False, "color": GREY_B},
-        ).to_edge(RIGHT, buff=0.6).shift(DOWN * 0.3)
+        ).to_edge(RIGHT, buff=0.65)
+        ax.shift(np.array([0.0, center_y - ax.c2p(0, 0)[1], 0.0]))
+
         ax_labels = VGroup(
-            MathTex("t", font_size=26).next_to(ax.x_axis, RIGHT, buff=0.15),
-            MathTex(r"u(t)", font_size=26).next_to(ax.y_axis, UP, buff=0.15),
+            MathTex("t", font_size=26).next_to(ax.x_axis, RIGHT, buff=0.14),
+            MathTex(r"u(t)", font_size=26, color=YELLOW_C).next_to(ax.y_axis, UP, buff=0.10),
         )
+        rest_axis_tag = Text("Rest (0)", font_size=13, color=GREY_A).next_to(
+            ax.c2p(0.0, 0.0), LEFT, buff=0.10
+        )
+
+        # +/- Amplitude envelope lines & labels on the u(t) graph
+        plus_a_graph_line = DashedLine(
+            ax.c2p(0, amp), ax.c2p(6.0, amp),
+            color=TEAL_A, stroke_width=1.6, stroke_opacity=0.55, dash_length=0.08,
+        )
+        minus_a_graph_line = DashedLine(
+            ax.c2p(0, -amp), ax.c2p(6.0, -amp),
+            color=ORANGE, stroke_width=1.6, stroke_opacity=0.55, dash_length=0.08,
+        )
+        plus_a_graph_lbl = MathTex("+A", font_size=21, color=TEAL_A).next_to(ax.c2p(0, amp), LEFT, buff=0.10)
+        minus_a_graph_lbl = MathTex("-A", font_size=21, color=ORANGE).next_to(ax.c2p(0, -amp), LEFT, buff=0.10)
+
+        # Live synchronized displacement arrows:
+        #   1) Horizontal arrow under the block (distance from Resting Position x_0)
+        #   2) Vertical arrow on the graph (height from Resting Line u = 0)
+        phys_drop_tick = DashedLine(ORIGIN, DOWN * 0.1, color=YELLOW_C, stroke_width=1.5, dash_length=0.05)
+        phys_disp_shaft = VMobject(stroke_width=4.0)
+        phys_disp_head = VMobject(fill_opacity=1.0, stroke_width=0.0)
+        phys_disp_arrow = VGroup(phys_disp_shaft, phys_disp_head)
+
+        graph_disp_shaft = VMobject(stroke_width=4.0)
+        graph_disp_head = VMobject(fill_opacity=1.0, stroke_width=0.0)
+        graph_disp_arrow = VGroup(graph_disp_shaft, graph_disp_head)
+        graph_dot = Dot(ax.c2p(0, 0), radius=0.07, color=YELLOW_C)
         trace_curve = VMobject(color=YELLOW_C, stroke_width=3.5)
+        trace_curve.set_points_as_corners([ax.c2p(0.0, 0.0), ax.c2p(0.001, 0.0)])
 
-        def update_single(mob, dt):
-            sub = 8
-            dt_s = dt / sub
-            for _ in range(sub):
-                acc = -(state["omega"] ** 2) * state["u"]
-                state["v"] += acc * dt_s
-                state["u"] += state["v"] * dt_s
-                state["t"] += dt_s
+        def _set_signed_arrow(shaft: VMobject, head: VMobject, p_start: np.ndarray, p_end: np.ndarray, color):
+            vec = p_end - p_start
+            dist = float(np.linalg.norm(vec))
+            head_len = 0.12
+            if dist <= 0.04:
+                shaft.set_stroke(opacity=0.0)
+                head.set_fill(opacity=0.0)
+                return
+            u_dir = vec / dist
+            perp = np.array([-u_dir[1], u_dir[0], 0.0])
+            hl = min(head_len, 0.55 * dist)
+            base = p_end - hl * u_dir
+            shaft.set_points_as_corners([p_start, base])
+            shaft.set_stroke(color=color, opacity=1.0)
+            head.set_points_as_corners([p_end, base + 0.065 * perp, base - 0.065 * perp, p_end])
+            head.set_fill(color=color, opacity=1.0)
 
-            curr_x = eq_x + state["u"]
+        def sync_visuals_to_state():
+            u_val = float(state["u"])
+            t_val = float(np.clip(state["t"], 0.0, 6.0))
+            curr_x = eq_x + u_val
+            col = TEAL_A if u_val >= 0.0 else ORANGE
+
             mass_box.shift(np.array([curr_x, center_y, 0]) - front.get_center())
             update_coil()
             update_force_arrow(curr_x)
 
-            if state["t"] <= 6.0:
-                state["history"].append(ax.c2p(state["t"], state["u"]))
-                if len(state["history"]) > 1:
-                    trace_curve.set_points_as_corners(state["history"])
+            phys_drop_tick.put_start_and_end_on([curr_x, front.get_bottom()[1], 0], [curr_x, disp_y, 0])
+            _set_signed_arrow(
+                phys_disp_shaft, phys_disp_head,
+                np.array([eq_x, disp_y, 0.0]), np.array([curr_x, disp_y, 0.0]), col,
+            )
 
-        simulation_driver = VectorizedPoint()
-        self.add(simulation_driver)
+            p_g0 = ax.c2p(t_val, 0.0)
+            p_gu = ax.c2p(t_val, u_val)
+            _set_signed_arrow(graph_disp_shaft, graph_disp_head, p_g0, p_gu, col)
+            graph_dot.move_to(p_gu)
+
+        sync_visuals_to_state()
+
+        # Permanent Amplitude A bracket revealed at the 2nd positive peak on the graph (t = 2*pi/omega)
+        t_peak_2 = float(TAU / omega)
+        peak_bracket = DoubleArrow(
+            ax.c2p(t_peak_2, 0.0), ax.c2p(t_peak_2, amp),
+            buff=0.03, color=GREEN_B, stroke_width=2.6, tip_length=0.12,
+        )
+        peak_lbl = Text("Amplitude A", font_size=14, color=GREEN_B).next_to(
+            ax.c2p(t_peak_2, amp), UP, buff=0.08
+        )
+        peak_callout = VGroup(peak_bracket, peak_lbl).set_opacity(0.0)
+
+        # Group all dynamic mobjects together so Manim redraws every moving part on every frame!
+        live_osc_group = VGroup(
+            spring, mass_box, force_arrow, force_label,
+            phys_drop_tick, phys_disp_arrow,
+            trace_curve, graph_disp_arrow, peak_callout, graph_dot,
+        )
+
+        # Step 1: Introduce oscillator at its Resting Position (u = 0) & empty u(t) graph
         self.play(Write(title), FadeIn(eq), run_time=0.8)
         self.play(
             Create(wall), Create(eq_dashed), FadeIn(eq_label),
             Create(spring), FadeIn(mass_box), FadeIn(mappings),
-            Create(ax), FadeIn(ax_labels), FadeIn(force_arrow), FadeIn(force_label),
-            run_time=0.8
+            Create(ax), FadeIn(ax_labels), FadeIn(rest_axis_tag), FadeIn(graph_dot),
+            run_time=0.9,
         )
-        self.add(trace_curve)
-        simulation_driver.add_updater(update_single)
-        self.wait(5.5)
-        simulation_driver.remove_updater(update_single)
+        self.add(live_osc_group)
+        self.wait(0.4)
+
+        # Step 2: Pull mass from Resting Position (u = 0) to Amplitude (+A) & map 1:1 onto graph!
+        pull_tracker = ValueTracker(0.0)
+
+        def update_pull(_mob):
+            state["u"] = float(pull_tracker.get_value())
+            sync_visuals_to_state()
+            p0 = ax.c2p(0.0, state["u"])
+            trace_curve.set_points_as_corners([p0, p0 + RIGHT * 0.001])
+
+        live_osc_group.add_updater(update_pull)
+        self.play(
+            pull_tracker.animate.set_value(amp),
+            Create(plus_a_phys_tick), Create(minus_a_phys_tick),
+            FadeIn(plus_a_phys_lbl), FadeIn(minus_a_phys_lbl),
+            Create(plus_a_graph_line), Create(minus_a_graph_line),
+            FadeIn(plus_a_graph_lbl), FadeIn(minus_a_graph_lbl),
+            run_time=1.5,
+            rate_func=smooth,
+        )
+        live_osc_group.remove_updater(update_pull)
+        update_pull(live_osc_group)
+
+        # Highlight how horizontal distance from rest maps directly to vertical height on the graph
+        phys_amp_txt = Text("Distance from Rest = Amplitude A", font_size=14, color=TEAL_A).move_to(
+            [eq_x + 0.5 * amp, disp_y - 0.28, 0]
+        )
+        phys_amp_bg = RoundedRectangle(
+            width=phys_amp_txt.width + 0.18, height=phys_amp_txt.height + 0.10,
+            corner_radius=0.05, fill_color="#0e1117", fill_opacity=0.92, stroke_width=0.0,
+        ).move_to(phys_amp_txt)
+        phys_amp_tag = VGroup(phys_amp_bg, phys_amp_txt)
+
+        bridge_curve = CurvedArrow(
+            np.array([eq_x + 0.72 * amp, disp_y - 0.06, 0]),
+            ax.c2p(0.0, 0.55 * amp) + LEFT * 0.16,
+            angle=0.38, color=YELLOW_C, stroke_width=2.6, tip_length=0.16,
+        )
+        amp_banner = Text(
+            "Amplitude (A) = Max distance from Resting Position  |  Right (+u) plots UP, Left (-u) plots DOWN",
+            font_size=16, color=YELLOW_C,
+        ).move_to([0.0, -3.48, 0])
+        if amp_banner.width > 12.6:
+            amp_banner.scale_to_fit_width(12.6)
+
+        self.play(
+            FadeIn(phys_amp_tag),
+            Create(bridge_curve),
+            FadeIn(amp_banner),
+            run_time=0.9,
+        )
+        self.wait(1.3)
+        self.play(FadeOut(bridge_curve), FadeOut(phys_amp_tag), run_time=0.45)
+
+        # Step 3: Release & oscillate smoothly while live horizontal/vertical arrows track u(t)!
+        t_osc = ValueTracker(0.0)
+
+        def update_single(_mob):
+            t_now = float(t_osc.get_value())
+            state["t"] = t_now
+            state["u"] = amp * float(np.cos(omega * t_now))
+            sync_visuals_to_state()
+
+            n_pts = max(2, int(round(t_now * 45)) + 1)
+            ts = np.linspace(0.0, min(t_now, 6.0), n_pts)
+            us = amp * np.cos(omega * ts)
+            trace_curve.set_points_as_corners([ax.c2p(float(ti), float(ui)) for ti, ui in zip(ts, us)])
+
+            if t_now >= t_peak_2:
+                op = float(np.clip((t_now - t_peak_2) / 0.25, 0.0, 1.0))
+                peak_callout.set_opacity(op)
+
+        live_osc_group.add_updater(update_single)
+        self.play(t_osc.animate.set_value(5.6), run_time=5.6, rate_func=linear)
+        live_osc_group.remove_updater(update_single)
+        update_single(live_osc_group)
+        self.wait(1.0)
 
     # -------------------------------------------------------------------------
     # ACT 2: Discrete 1D Coupled Chain (Spatial Coupling via Hooke's Law)
@@ -282,7 +459,7 @@ class MassSpringToAcousticWave(Scene):
             Text("stretched", font_size=17, color=BLUE_C),
         ).arrange(RIGHT, buff=0.45).move_to([3.9, 1.25, 0])
 
-        # Lower plot for discrete displacement u_i
+        # Lower plot for discrete displacement u_i (distance of each mass from its resting position)
         ax = Axes(
             x_range=[0, 11.0, 1.0],
             y_range=[-1.1, 1.1, 0.5],
@@ -290,10 +467,31 @@ class MassSpringToAcousticWave(Scene):
             y_length=2.4,
             axis_config={"include_tip": False, "color": GREY_B},
         ).shift(DOWN * 1.9)
-        ax_label = MathTex(r"u_i(t)", font_size=26, color=YELLOW_C).next_to(ax.y_axis, UP, buff=0.1)
+        ax_label = VGroup(
+            MathTex(r"u_i(t)", font_size=26, color=YELLOW_C),
+            Text("= Distance from Rest", font_size=15, color=GREY_A),
+        ).arrange(RIGHT, buff=0.14).next_to(ax.y_axis, UP, buff=0.08).align_to(ax.y_axis, LEFT)
 
-        stems = VGroup(*[Line(ORIGIN, UP * 0.01, color=BLUE_C, stroke_width=3) for _ in range(n_chain)])
-        dots = VGroup(*[Dot(radius=0.06, color=YELLOW_C if i == focus_idx else TEAL_B) for i in range(n_chain)])
+        # Resting-position alignment guide for highlighted mass m_i down to its stem on the graph
+        focus_rest_x = x_left + solver.x_eq[focus_idx]
+        focus_rest_line = DashedLine(
+            [focus_rest_x, chain_y + 0.48, 0],
+            ax.c2p(solver.x_eq[focus_idx], 0.0),
+            color=GREY_B, stroke_width=1.5, stroke_opacity=0.55, dash_length=0.07,
+        )
+        focus_rest_tag = Text("Rest", font_size=13, color=GREY_A).move_to(
+            [focus_rest_x, chain_y - 0.54, 0]
+        )
+        focus_disp_line = Line(
+            [focus_rest_x, chain_y - 0.32, 0], [focus_rest_x, chain_y - 0.32, 0],
+            color=YELLOW_C, stroke_width=4.0,
+        )
+
+        stems = VGroup(*[
+            Line(ORIGIN, UP * 0.01, color=YELLOW_C if i == focus_idx else BLUE_C, stroke_width=4.0 if i == focus_idx else 3.0)
+            for i in range(n_chain)
+        ])
+        dots = VGroup(*[Dot(radius=0.065 if i == focus_idx else 0.058, color=YELLOW_C if i == focus_idx else TEAL_B) for i in range(n_chain)])
         envelope = VMobject(color=TEAL_C, stroke_width=2, stroke_opacity=0.6)
 
         def source_wavelet(t):
@@ -340,6 +538,16 @@ class MassSpringToAcousticWave(Scene):
                 masses[i].shift(np.array([px, chain_y, 0]) - front_faces[i].get_center())
 
             i_label.next_to(masses[focus_idx], UP, buff=0.15)
+            focus_curr_x = x_left + solver.x_eq[focus_idx] + scale_disp * solver.u[focus_idx]
+            if abs(focus_curr_x - focus_rest_x) > 1e-3:
+                focus_disp_line.put_start_and_end_on(
+                    [focus_rest_x, chain_y - 0.32, 0], [focus_curr_x, chain_y - 0.32, 0]
+                )
+                focus_disp_line.set_stroke(
+                    color=TEAL_A if solver.u[focus_idx] >= 0 else ORANGE, opacity=1.0
+                )
+            else:
+                focus_disp_line.set_stroke(opacity=0.0)
 
             pts = []
             for i in range(n_chain):
@@ -348,6 +556,10 @@ class MassSpringToAcousticWave(Scene):
                 if np.linalg.norm(top_pt - base_pt) < 1e-3:
                     top_pt = base_pt + np.array([0, 1e-3, 0])
                 stems[i].put_start_and_end_on(base_pt, top_pt)
+                if i == focus_idx:
+                    stems[i].set_color(TEAL_A if solver.u[i] >= 0 else ORANGE)
+                else:
+                    stems[i].set_color(TEAL_B if solver.u[i] >= 0 else ORANGE)
                 dots[i].move_to(top_pt)
                 pts.append(top_pt)
             envelope.set_points_as_corners(pts)
@@ -360,6 +572,7 @@ class MassSpringToAcousticWave(Scene):
             updater(spring)
         self.play(Write(title), FadeIn(eq), run_time=0.8)
         self.play(
+            Create(focus_rest_line), FadeIn(focus_rest_tag), Create(focus_disp_line),
             Create(springs), FadeIn(masses), FadeIn(i_label), FadeIn(strain_legend),
             Create(ax), FadeIn(ax_label), Create(stems), FadeIn(dots), Create(envelope),
             run_time=0.8
@@ -383,7 +596,10 @@ class MassSpringToAcousticWave(Scene):
             for index in range(n_chain - 1)
             if index not in (focus_idx - 1, focus_idx)
         ])
-        plot_group = VGroup(ax, ax_label, stems, dots, envelope)
+        plot_group = VGroup(
+            focus_rest_line, focus_rest_tag, focus_disp_line,
+            ax, ax_label, stems, dots, envelope,
+        )
         focus_triplet = VGroup(
             springs[focus_idx - 1], masses[focus_idx], springs[focus_idx], i_label
         )

@@ -1,25 +1,25 @@
-"""General-audience animation: Seismic Migration & 2D Reverse Time Migration (RTM).
+"""General-audience animation: Seismic Migration with Unified Anticline Wiggle Traces.
 
 Direct continuation of ``well_tie_source_extraction_sim.py`` (De-blurring) and
 ``nmo_correction_sim.py`` (NMO Correction & Stacking).
 
 Story arc (``SeismicMigrationSim``):
 1. **Why NMO & Stacking Aren't Enough (Curved Rock Lies!)**: Shows a curved
-   anticline reservoir trap where zero-offset echoes bounce perpendicular to
-   the slope rather than straight down. Plotting those echoes vertically
-   (what NMO + Stack does) smears the anticline outward and too shallow on the
-   flanks.
-2. **How Real 2D Waves Bounce Off the Trap**: Runs a true 2D acoustic
-   finite-difference forward wave simulation over the same curved anticline and
-   records the scattered reflections at 10 surface geophones (R1-R10).
-3. **How Migration Works — Rewinding the Wave Movie (2D RTM)**: Propagates the
-   source wave S(x,z,t) forward in the smooth speed model V0(z) while injecting
-   the recorded echoes R(x,z,t) backward in time, cross-correlating them so the
-   image lights up only where both wavefronts collide on the true reflector.
-4. **The Payoff — Unmigrated Stack vs. Multi-Shot Migration**: Contrasts the
-   distorted unmigrated stack (exploding-reflector simulation) against a
-   9-shot 2D RTM image that focuses the entire dome from flank to flank in its
-   true underground position.
+   anticline reservoir trap where echoes bounce at 90 degrees to the rock slope
+   rather than straight down. Plotting those echoes vertically builds a 13-trace
+   Unmigrated Anticline Wiggle Section whose flanks look too wide and too shallow.
+2. **How Real 2D Waves Bounce Off the Curved Trap**: Runs a true 2D acoustic
+   finite-difference wave simulation over the same curved anticline and records
+   the reflected anticline wiggles at 10 surface receivers (R1-R10).
+3. **How Migration Works — Swinging Echo Wiggles Back Into Place**: Uses the
+   same 13 unmigrated anticline wiggle traces in plain language (no heavy math)
+   to show why equal travel distance traces out a semi-circle underground, how
+   neighboring semi-circles line up along the true trap, and animates the wide
+   unmigrated anticline wiggles collapsing inward onto the narrow reservoir trap.
+4. **The Payoff — Unmigrated Stack vs. Migrated Wiggle Section**: Contrasts the
+   13-trace Unmigrated Anticline Wiggles against the 13-trace Migrated Anticline
+   Wiggles side by side, testing a flank well on both to show why migration turns
+   a costly shallow miss into an exact hit on the reservoir.
 
 Render command:
     manim -pql seismic_migration_sim.py SeismicMigrationSim
@@ -30,20 +30,21 @@ import numpy as np
 
 
 # =============================================================================
-# 2D FINITE-DIFFERENCE WAVE, EXPLODING-REFLECTOR & MULTI-SHOT RTM ENGINE
+# 2D ANTICLINE RAY, WAVEFRONT-ARC WIGGLE MIGRATION & FD WAVE ENGINE
 # =============================================================================
 class SeismicMigrationEngine:
     """
-    Precomputes true 2D acoustic finite-difference simulations on an isotropic
-    (nz x nx) viewport surrounded by an external absorbing sponge layer:
-      1. Exact Fermat normal-ray bounce mapping for the Gaussian anticline trap
-      2. Exploding-reflector zero-offset unmigrated stacked image D_unmig(x, z)
-      3. Center-shot forward wavefield, 10 surface traces, backward wavefield R,
-         and cumulative single-shot RTM imaging history I_cum(t, z, x)
-      4. 9-shot illumination-normalized, Laplacian-sharpened RTM image I_full(z, x)
+    Precomputes consistent physics across all 4 acts on an isotropic (nz x nx)
+    viewport:
+      1. Strictly convex anticline reservoir trap z_anticline(x) with exact
+         90-degree normal-incidence ray mapping (x_bounce, z_bounce, r_unmig)
+      2. Unified 13-trace vertical wiggle sections (Unmigrated Stack, Circular-Arc
+         Migration intermediate states, and Migrated Section)
+      3. True 2D acoustic finite-difference forward shot over the exact same
+         anticline for Act 2's wavefield movie and 10 recorded receiver wiggles
     """
 
-    def __init__(self, nx: int = 100, nz: int = 68, nt: int = 260, pad: int = 32):
+    def __init__(self, nx: int = 100, nz: int = 68, nt: int = 250, pad: int = 32, n_wiggles: int = 13):
         self.nx = nx
         self.nz = nz
         self.nt = nt
@@ -51,6 +52,7 @@ class SeismicMigrationEngine:
         self.nx_p = nx + 2 * pad
         self.nz_p = nz + pad
         self.n_rec = 10
+        self.n_wiggles = n_wiggles
 
         # True isotropic physical coordinates (dx == dz) matching aspect ratio W / H
         self.H = 1.0
@@ -66,12 +68,13 @@ class SeismicMigrationEngine:
         self.z_vis = self.z_full[:nz]
         self.X_vis, self.Z_vis = np.meshgrid(self.x_vis, self.z_vis)
 
-        # Gaussian anticline reservoir trap: flat flanks at z=0.74, crest at z=0.40
-        self.z_base = 0.74
-        self.dome_h = 0.34
-        self.sigma = 0.38
+        # Strictly convex anticline reservoir trap: crest at z = 0.31, dipping flanks to ~0.85
+        # Convexity guarantees single-valued 90-deg normal rays and exact semi-circle tangency!
+        self.z_crest = 0.31
+        self.dome_k = 0.27
+        self.dome_s = 0.26
         self.z_refl_vis = self.z_anticline(self.x_vis)
-        self.refl_mask = np.abs(self.Z_vis - self.z_anticline(self.X_vis)) < 0.024
+        self.refl_mask = np.abs(self.Z_vis - self.z_anticline(self.X_vis)) < 0.022
 
         # Smooth background velocity V_0 (CFL-stable Courant number c_bg = 0.42)
         self.c_bg_val = 0.42
@@ -84,23 +87,29 @@ class SeismicMigrationEngine:
         # Quadratic absorbing sponge living strictly inside the outer pad region
         self.damp = self._build_sponge_mask(pad=pad, max_damp=0.08)
 
-        # Surface geometry for Act 2 & Act 3 center shot (10 visible geophones)
+        # Surface geometry for Act 2 center shot (10 visible surface receivers)
         self.src_x_vis = nx // 2
         self.src_z = 2
         self.rec_x_vis = np.linspace(10, nx - 11, self.n_rec, dtype=int)
         self.rec_z = 2
 
-        # 1. Exact Fermat normal-ray mapping for Act 1 (zero-offset bounce vs vertical plot)
-        self._compute_normal_ray_mapping()
+        # 1. Exact normal-incidence ray mapping on dense grid + 13 unified wiggle columns
+        self._compute_normal_ray_and_wiggle_sections()
 
-        # 2. Exploding-reflector unmigrated stacked image for Act 1 & Act 4
-        self._run_exploding_reflector_stack()
-
-        # 3. Center-shot full wavefield history + 9-shot multi-shot RTM stack
-        self._run_rtm_suite()
+        # 2. 2D acoustic finite-difference forward wave simulation for Act 2
+        self._run_forward_shot()
 
     def z_anticline(self, x_arr: np.ndarray | float) -> np.ndarray | float:
-        return self.z_base - self.dome_h * np.exp(-((x_arr / self.sigma) ** 2))
+        return self.z_crest + self.dome_k * (np.sqrt(1.0 + (np.asarray(x_arr) / self.dome_s) ** 2) - 1.0)
+
+    def dz_anticline(self, x_arr: np.ndarray | float) -> np.ndarray | float:
+        xa = np.asarray(x_arr)
+        return self.dome_k * (xa / (self.dome_s ** 2)) / np.sqrt(1.0 + (xa / self.dome_s) ** 2)
+
+    @staticmethod
+    def ricker_pulse(dz: np.ndarray, f_z: float = 13.5) -> np.ndarray:
+        arg = (np.pi * f_z * dz) ** 2
+        return (1.0 - 2.0 * arg) * np.exp(-arg)
 
     def _build_sponge_mask(self, pad: int, max_damp: float) -> np.ndarray:
         damp = np.ones((self.nz_p, self.nx_p), dtype=np.float64)
@@ -120,57 +129,68 @@ class SeismicMigrationEngine:
         )
         return lap
 
-    def _compute_normal_ray_mapping(self):
-        """Fermat's principle: shortest normal reflection path from (x_surf, 0) to anticline."""
-        xr_dense = np.linspace(-1.5, 1.5, 1600)
-        zr_dense = self.z_anticline(xr_dense)
-        self.x_bounce = np.zeros(self.nx, dtype=np.float64)
-        self.z_bounce = np.zeros(self.nx, dtype=np.float64)
-        self.z_unmig_curve = np.zeros(self.nx, dtype=np.float64)
+    def _compute_normal_ray_and_wiggle_sections(self):
+        """Exact 90-degree normal reflection mapping and 13-trace anticline wiggle sections."""
+        xb_dense = np.linspace(-1.6, 1.6, 5001)
+        zb_dense = self.z_anticline(xb_dense)
+        dz_dense = self.dz_anticline(xb_dense)
 
-        for ix, xs in enumerate(self.x_vis):
-            dists = np.sqrt((xs - xr_dense) ** 2 + zr_dense ** 2)
-            best = int(np.argmin(dists))
-            self.x_bounce[ix] = xr_dense[best]
-            self.z_bounce[ix] = zr_dense[best]
-            self.z_unmig_curve[ix] = dists[best]
+        # Normal-incidence ray from (x_b, z_b) hits surface z = 0 at x_s = x_b + z_b * dz/dx
+        xs_from_xb = xb_dense + zb_dense * dz_dense
+        r_from_xb = zb_dense * np.sqrt(1.0 + dz_dense ** 2)
 
-    def _run_exploding_reflector_stack(self):
-        """2D FD exploding-reflector simulation -> physically exact unmigrated stacked image."""
-        c2_bg = self.c_bg ** 2
-        refl_dist = np.abs(self.Z_f - self.z_anticline(self.X_f))
-        refl_weight = np.exp(-0.5 * (refl_dist / (0.60 * self.dx)) ** 2)
+        # Dense mapping across visible x_vis
+        self.x_bounce = np.interp(self.x_vis, xs_from_xb, xb_dense)
+        self.z_bounce = self.z_anticline(self.x_bounce)
+        self.z_unmig_curve = np.interp(self.x_vis, xs_from_xb, r_from_xb)
 
-        u = np.zeros((self.nz_p, self.nx_p), dtype=np.float64)
-        u_prev = np.zeros_like(u)
-        nt_exp = 230
-        surf_rec = np.zeros((nt_exp, self.nx), dtype=np.float32)
+        # Dense parametric grid for exact circular-arc migration morph (alpha in [0, 1])
+        self.xs_morph_grid = np.linspace(-0.85 * self.W, 0.85 * self.W, 401)
+        xb_m = np.interp(self.xs_morph_grid, xs_from_xb, xb_dense)
+        zb_m = self.z_anticline(xb_m)
+        r_m = np.interp(self.xs_morph_grid, xs_from_xb, r_from_xb)
+        self.r_morph_grid = r_m
+        self.theta_morph_grid = np.arctan2(xb_m - self.xs_morph_grid, zb_m)
 
-        t_src, f0 = 26.0, 0.036
-        for it in range(nt_exp):
-            arg = (np.pi * f0 * (it - t_src)) ** 2
-            wav = (1.0 - 2.0 * arg) * np.exp(-arg) if it < 75 else 0.0
-            u_next = (2.0 * u - u_prev + c2_bg * self._laplacian(u)) * self.damp
-            u_next += wav * refl_weight
-            u_prev, u = u, u_next
-            surf_rec[it] = u[self.rec_z, self.pad : self.pad + self.nx].astype(np.float32)
+        # 13 symmetric vertical wiggle-trace midpoints across [-0.43*W, +0.43*W]
+        self.x_wiggles = np.linspace(-0.43 * self.W, 0.43 * self.W, self.n_wiggles)
+        self.xb_wiggles = np.interp(self.x_wiggles, xs_from_xb, xb_dense)
+        self.zb_wiggles = self.z_anticline(self.xb_wiggles)
+        self.z_unmig_wiggles = np.interp(self.x_wiggles, xs_from_xb, r_from_xb)
+        self.z_true_wiggles = self.z_anticline(self.x_wiggles)
 
-        # Align the zero-phase peak at the flat dome crest (zero dip -> zero shift)
-        iz_crest = self.z_refl_vis[self.nx // 2] * (self.nz - 1)
-        it_crest_peak = float(np.argmax(np.abs(surf_rec[:, self.nx // 2])))
-        t_lag = it_crest_peak - (iz_crest - float(self.rec_z)) / self.c_bg_val
+        # Vertical depth/time sampling grid for wiggle traces
+        self.nz_wig = 240
+        self.z_wig_axis = np.linspace(0.04, 0.96, self.nz_wig)
 
-        self.unmig_img = np.zeros((self.nz, self.nx), dtype=np.float32)
-        it_axis = np.arange(nt_exp, dtype=np.float64)
-        z_app_cells = float(self.rec_z) + self.c_bg_val * (it_axis - t_lag)
-        z_grid_cells = np.arange(self.nz, dtype=np.float64)
-        for ix in range(self.nx):
-            self.unmig_img[:, ix] = np.interp(z_grid_cells, z_app_cells, surf_rec[:, ix], left=0.0, right=0.0)
-        self.unmig_img[:10, :] = 0.0
+        # Precompute exact Unmigrated (alpha=0) and Migrated (alpha=1) 13-trace wiggle sections
+        self.wiggles_unmig = self.wiggle_section_at_alpha(0.0)
+        self.wiggles_mig = self.wiggle_section_at_alpha(1.0)
 
-    def _run_single_shot(self, src_x_vis: int, save_history: bool = False):
-        """Runs forward + backward 2D acoustic FD wavefields for one shot."""
-        src_x = src_x_vis + self.pad
+    def horizon_depths_at_alpha(self, x_query: np.ndarray, alpha: float) -> np.ndarray:
+        """
+        Swings every surface echo along its constant-traveltime circle of radius r
+        by angle alpha * theta (alpha=0 -> vertical unmigrated plot; alpha=1 -> exact
+        true anticline tangent points).
+        """
+        ang = float(np.clip(alpha, 0.0, 1.0)) * self.theta_morph_grid
+        x_rot = self.xs_morph_grid + self.r_morph_grid * np.sin(ang)
+        z_rot = self.r_morph_grid * np.cos(ang)
+        return np.interp(x_query, x_rot, z_rot)
+
+    def wiggle_section_at_alpha(self, alpha: float) -> np.ndarray:
+        """Synthesizes the 13 vertical anticline wiggle traces at migration progress alpha in [0, 1]."""
+        z_centers = self.horizon_depths_at_alpha(self.x_wiggles, alpha)
+        sec = np.zeros((self.n_wiggles, self.nz_wig), dtype=np.float64)
+        for m in range(self.n_wiggles):
+            # Mild geometric spreading weight so flanks stay realistic and crisp
+            amp = (self.z_crest / max(float(z_centers[m]), self.z_crest)) ** 0.22
+            sec[m] = amp * self.ricker_pulse(self.z_wig_axis - z_centers[m])
+        return sec
+
+    def _run_forward_shot(self):
+        """Runs 2D acoustic FD forward wave propagation for Act 2."""
+        src_x = self.src_x_vis + self.pad
         c2_true = self.c_true ** 2
         c2_bg = self.c_bg ** 2
 
@@ -179,10 +199,8 @@ class SeismicMigrationEngine:
         u_bg = np.zeros((self.nz_p, self.nx_p), dtype=np.float64)
         u_bg_prev = np.zeros_like(u_bg)
 
-        S_vis = np.zeros((self.nt, self.nz, self.nx), dtype=np.float32)
-        scat_surf = np.zeros((self.nt, self.nx_p), dtype=np.float32)
-        tot_vis = np.zeros((self.nt, self.nz, self.nx), dtype=np.float32) if save_history else None
-        traces = np.zeros((self.n_rec, self.nt), dtype=np.float32) if save_history else None
+        self.tot_hist = np.zeros((self.nt, self.nz, self.nx), dtype=np.float32)
+        self.traces = np.zeros((self.n_rec, self.nt), dtype=np.float32)
 
         t_src, f0 = 26.0, 0.036
         for it in range(self.nt):
@@ -198,85 +216,17 @@ class SeismicMigrationEngine:
             u_bg_prev, u_bg = u_bg, u_bg_next
 
             u_scat = u_tot - u_bg
-            S_vis[it] = u_bg[: self.nz, self.pad : self.pad + self.nx].astype(np.float32)
-            scat_surf[it] = u_scat[self.rec_z, :].astype(np.float32)
+            self.tot_hist[it] = (0.65 * u_bg + 3.5 * u_scat)[: self.nz, self.pad : self.pad + self.nx].astype(
+                np.float32
+            )
+            for r_idx, rx_v in enumerate(self.rec_x_vis):
+                self.traces[r_idx, it] = float(u_scat[self.rec_z, rx_v + self.pad])
 
-            if save_history:
-                tot_vis[it] = (0.65 * u_bg + 3.5 * u_scat)[: self.nz, self.pad : self.pad + self.nx].astype(np.float32)
-                for r_idx, rx_v in enumerate(self.rec_x_vis):
-                    traces[r_idx, it] = float(u_scat[self.rec_z, rx_v + self.pad])
-
-        if save_history:
-            traces /= float(np.max(np.abs(traces))) + 1e-8
-
-        # Backward (time-reversed) receiver wavefield R(x, z, t)
-        R_vis = np.zeros((self.nt, self.nz, self.nx), dtype=np.float32) if save_history else None
-        r_curr = np.zeros((self.nz_p, self.nx_p), dtype=np.float64)
-        r_prev = np.zeros_like(r_curr)
-        running = np.zeros((self.nz, self.nx), dtype=np.float32)
-        ap_lo = self.pad // 3
-        ap_hi = self.nx_p - self.pad // 3
-
-        for it in range(self.nt - 1, -1, -1):
-            r_next = (2.0 * r_curr - r_prev + c2_bg * self._laplacian(r_curr)) * self.damp
-            r_next[self.rec_z, ap_lo:ap_hi] += 0.45 * scat_surf[it, ap_lo:ap_hi]
-            r_prev, r_curr = r_curr, r_next
-            r_crop = r_curr[: self.nz, self.pad : self.pad + self.nx].astype(np.float32)
-            if save_history:
-                R_vis[it] = r_crop
-            running += S_vis[it] * r_crop
-
-        illum = np.sum(S_vis ** 2, axis=0)
-
-        if save_history:
-            eps = 0.05 * float(np.max(illum)) + 1e-8
-            I_cum = np.zeros((self.nt, self.nz, self.nx), dtype=np.float32)
-            acc = np.zeros((self.nz, self.nx), dtype=np.float32)
-            for it in range(self.nt):
-                acc += S_vis[it] * R_vis[it]
-                sh = -self._laplacian(acc / (illum + eps))
-                sh[:12, :] = 0.0
-                sh[-4:, :] = 0.0
-                sh[:, :2] = 0.0
-                sh[:, -2:] = 0.0
-                I_cum[it] = sh.astype(np.float32)
-            return running, illum, S_vis, R_vis, tot_vis, traces, I_cum
-
-        return running, illum
-
-    def _run_rtm_suite(self):
-        """Computes center-shot histories (Acts 2 & 3) and 9-shot stacked RTM (Act 4)."""
-        # 9 shots across and slightly outside viewport for full flank-to-flank illumination
-        self.shot_xs_vis = [-14, 0, 16, 33, 50, 67, 84, 100, 114]
-
-        img_num = np.zeros((self.nz, self.nx), dtype=np.float32)
-        img_den = np.zeros((self.nz, self.nx), dtype=np.float32)
-
-        for sx in self.shot_xs_vis:
-            if sx == self.src_x_vis:
-                num, den, S_vis, R_vis, tot_vis, traces, I_cum = self._run_single_shot(sx, save_history=True)
-                self.S_hist = S_vis
-                self.R_hist = R_vis
-                self.tot_hist = tot_vis
-                self.traces = traces
-                self.I_cum = I_cum
-                self.I_single_shot = I_cum[-1].copy()
-            else:
-                num, den = self._run_single_shot(sx, save_history=False)
-            img_num += num
-            img_den += den
-
-        eps = 0.04 * float(np.max(img_den)) + 1e-8
-        img_full = -self._laplacian(img_num / (img_den + eps))
-        img_full[:12, :] = 0.0
-        img_full[-4:, :] = 0.0
-        img_full[:, :2] = 0.0
-        img_full[:, -2:] = 0.0
-        self.I_multi_shot = img_full.astype(np.float32)
+        self.traces /= float(np.max(np.abs(self.traces))) + 1e-8
 
 
 # =============================================================================
-# COLORMAP HELPERS FOR CRISP MANIM IMAGEMOBJECT RENDERING
+# COLORMAP HELPER FOR ACT 2 2D WAVEFIELD RENDERING
 # =============================================================================
 def wavefield_to_rgb(field: np.ndarray, vmax: float, refl_mask: np.ndarray = None, scale: int = 4) -> np.ndarray:
     """Maps a 2D scalar wavefield to an upsampled (H, W, 3) uint8 RGB array (Blue-Dark-Red)."""
@@ -297,38 +247,15 @@ def wavefield_to_rgb(field: np.ndarray, vmax: float, refl_mask: np.ndarray = Non
     return np.repeat(np.repeat(rgb, scale, axis=0), scale, axis=1)
 
 
-def image_to_gold_rgb(
-    img_field: np.ndarray,
-    vmax: float,
-    refl_mask: np.ndarray = None,
-    gamma: float = 0.65,
-    scale: int = 4,
-) -> np.ndarray:
-    """Maps a seismic image (unmigrated stack or RTM I(x,z)) to a high-contrast Dark-Gold-White map."""
-    norm = np.clip(np.abs(img_field) / (vmax + 1e-8), 0.0, 1.0) ** gamma
-
-    r = 14.0 + 241.0 * norm
-    g = 20.0 + 205.0 * norm
-    b = 32.0 + 115.0 * (norm ** 2)
-
-    if refl_mask is not None:
-        r = np.where(refl_mask, np.clip(r + 16.0, 0, 255), r)
-        g = np.where(refl_mask, np.clip(g + 22.0, 0, 255), g)
-        b = np.where(refl_mask, np.clip(b + 18.0, 0, 255), b)
-
-    rgb = np.stack([r, g, b], axis=-1).astype(np.uint8)
-    return np.repeat(np.repeat(rgb, scale, axis=0), scale, axis=1)
-
-
 # =============================================================================
 # MAIN MANIM PRESENTATION SCENE
 # =============================================================================
 class SeismicMigrationSim(Scene):
-    """Plain-language animation of why migration is needed and how 2D RTM works."""
+    """Plain-language animation of why migration is needed and how anticline wiggles migrate."""
 
     def construct(self):
         self.camera.background_color = "#0b0f17"
-        self.engine = SeismicMigrationEngine(nx=100, nz=68, nt=260, pad=32)
+        self.engine = SeismicMigrationEngine(nx=100, nz=68, nt=250, pad=32, n_wiggles=13)
 
         self.act_1_why_nmo_stack_needs_migration()
         self._clear_stage()
@@ -342,7 +269,7 @@ class SeismicMigrationSim(Scene):
         self.act_4_unmigrated_vs_migrated_payoff()
 
     # -------------------------------------------------------------------------
-    # Shared visual helpers (matched to well_tie & nmo_correction_sim.py)
+    # Shared visual & wiggle-section helpers
     # -------------------------------------------------------------------------
     def _clear_stage(self):
         for mob in list(self.mobjects):
@@ -368,92 +295,192 @@ class SeismicMigrationSim(Scene):
         return np.array([sx, sy, 0.0])
 
     def _curve_on_panel(
-        self, x_arr: np.ndarray, z_arr: np.ndarray, center: np.ndarray, pw: float, ph: float, color, stroke_width: float = 2.8
+        self,
+        x_arr: np.ndarray,
+        z_arr: np.ndarray,
+        center: np.ndarray,
+        pw: float,
+        ph: float,
+        color,
+        stroke_width: float = 2.8,
+        stroke_opacity: float = 1.0,
     ) -> VMobject:
         pts = [self._phys_to_screen(float(xp), float(zp), center, pw, ph) for xp, zp in zip(x_arr, z_arr)]
-        return VMobject(stroke_color=color, stroke_width=stroke_width).set_points_as_corners(pts)
+        return VMobject(stroke_color=color, stroke_width=stroke_width, stroke_opacity=stroke_opacity).set_points_as_corners(
+            pts
+        )
+
+    def _dome_fill_polygon(self, center: np.ndarray, pw: float, ph: float, fill_opacity: float = 0.95) -> Polygon:
+        pts = [
+            self._phys_to_screen(float(xp), float(zp), center, pw, ph)
+            for xp, zp in zip(self.engine.x_vis, self.engine.z_refl_vis)
+        ]
+        pts.append(self._phys_to_screen(float(self.engine.x_vis[-1]), self.engine.H, center, pw, ph))
+        pts.append(self._phys_to_screen(float(self.engine.x_vis[0]), self.engine.H, center, pw, ph))
+        return Polygon(*pts, fill_color="#1F5E5B", fill_opacity=fill_opacity, stroke_width=0.0)
+
+    def _wiggle_trace_points_on_panel(
+        self,
+        trace_idx: int,
+        trace_vals: np.ndarray,
+        center: np.ndarray,
+        pw: float,
+        ph: float,
+        amp_scale: float = 0.72,
+    ) -> np.ndarray:
+        """Screen-space polyline points for one vertical wiggle trace on an isotropic panel."""
+        x_p = float(self.engine.x_wiggles[trace_idx])
+        dx_p = float(self.engine.x_wiggles[1] - self.engine.x_wiggles[0])
+        dx_screen = (dx_p / self.engine.W) * pw
+        max_half_w = dx_screen * amp_scale
+
+        sx_base = self._phys_to_screen(x_p, 0.0, center, pw, ph)[0]
+        top_sy = center[1] + 0.5 * ph
+        ys = top_sy - (self.engine.z_wig_axis / self.engine.H) * ph
+        xs = sx_base + np.clip(trace_vals, -1.15, 1.15) * max_half_w
+        return np.column_stack([xs, ys, np.zeros_like(xs)])
+
+    def _build_wiggle_section_on_panel(
+        self,
+        section_data: np.ndarray,
+        center: np.ndarray,
+        pw: float,
+        ph: float,
+        color,
+        stroke_width: float = 2.2,
+        amp_scale: float = 0.72,
+    ) -> tuple[VGroup, VGroup]:
+        """Builds the 13 vertical baselines and 13 anticline wiggle curves on a panel."""
+        baselines = VGroup()
+        wiggles = VGroup()
+        z_lo = float(self.engine.z_wig_axis[0])
+        z_hi = float(self.engine.z_wig_axis[-1])
+
+        for m in range(self.engine.n_wiggles):
+            xp = float(self.engine.x_wiggles[m])
+            p_top = self._phys_to_screen(xp, z_lo, center, pw, ph)
+            p_bot = self._phys_to_screen(xp, z_hi, center, pw, ph)
+            baselines.add(Line(p_top, p_bot, stroke_color=GREY_D, stroke_width=0.9, stroke_opacity=0.48))
+
+            pts = self._wiggle_trace_points_on_panel(m, section_data[m], center, pw, ph, amp_scale=amp_scale)
+            wiggles.add(VMobject(stroke_color=color, stroke_width=stroke_width).set_points_as_corners(pts))
+
+        return baselines, wiggles
+
+    def _clipped_semicircle_on_panel(
+        self,
+        xs_center: float,
+        radius_p: float,
+        center: np.ndarray,
+        pw: float,
+        ph: float,
+        color,
+        stroke_width: float = 2.0,
+        stroke_opacity: float = 0.75,
+        theta_min: float = -0.5 * np.pi,
+        theta_max: float = 0.5 * np.pi,
+    ) -> VMobject:
+        """Constant-traveltime circular arc centered at (xs_center, 0), clipped inside the panel."""
+        thetas = np.linspace(theta_min, theta_max, 180)
+        xp = xs_center + radius_p * np.sin(thetas)
+        zp = radius_p * np.cos(thetas)
+        mask = (
+            (xp >= -0.492 * self.engine.W)
+            & (xp <= 0.492 * self.engine.W)
+            & (zp >= 0.015)
+            & (zp <= 0.985 * self.engine.H)
+        )
+        xp_c, zp_c = xp[mask], zp[mask]
+        arc = VMobject(stroke_color=color, stroke_width=stroke_width, stroke_opacity=stroke_opacity)
+        if len(xp_c) >= 2:
+            pts = [self._phys_to_screen(float(x_i), float(z_i), center, pw, ph) for x_i, z_i in zip(xp_c, zp_c)]
+            arc.set_points_as_corners(pts)
+        return arc
 
     # -------------------------------------------------------------------------
-    # ACT 1: Why NMO & Stacking Aren't Enough (Curved Rock Lies!)
+    # ACT 1: Why NMO & Stacking Aren't Enough (Building the Anticline Wiggles!)
     # -------------------------------------------------------------------------
     def act_1_why_nmo_stack_needs_migration(self):
         title = self._fit_text(
             "1. Why NMO & Stacking Aren't Enough: Curved Rock Lies!", 27, BLUE_B
-        ).to_edge(UP, buff=0.22)
+        ).to_edge(UP, buff=0.20)
         subtitle = self._fit_text(
-            "NMO + Stack assumes echoes bounce straight down — on a curved trap, angled bounces get plotted in the wrong spot!",
+            "NMO + Stack plots every echo straight down — on a curved trap, angled bounces build a distorted wiggle section!",
             16, GREY_B, max_width=12.6,
-        ).next_to(title, DOWN, buff=0.10)
+        ).next_to(title, DOWN, buff=0.09)
 
         # Isotropic panel dimensions matching engine aspect ratio W / H = 1.4776
         pw, ph = 5.32, 3.60
-        py = -0.45
-        left_c = np.array([-3.35, py, 0.0])
-        right_c = np.array([3.35, py, 0.0])
+        py = -0.50
+        left_c = np.array([-3.42, py, 0.0])
+        right_c = np.array([3.42, py, 0.0])
 
         # Left Panel: True Curved Anticline Trap (2-layer filled subsurface block)
         left_bg = Rectangle(
             width=pw, height=ph, fill_color="#1b2b44", fill_opacity=0.95,
             stroke_color=TEAL_B, stroke_width=1.8,
         ).move_to(left_c)
-
-        dome_poly_pts = [self._phys_to_screen(float(xp), float(zp), left_c, pw, ph)
-                         for xp, zp in zip(self.engine.x_vis, self.engine.z_refl_vis)]
-        dome_poly_pts.append(self._phys_to_screen(float(self.engine.x_vis[-1]), self.engine.H, left_c, pw, ph))
-        dome_poly_pts.append(self._phys_to_screen(float(self.engine.x_vis[0]), self.engine.H, left_c, pw, ph))
-        dome_fill = Polygon(*dome_poly_pts, fill_color="#1F5E5B", fill_opacity=0.95, stroke_width=0.0)
+        dome_fill = self._dome_fill_polygon(left_c, pw, ph, fill_opacity=0.95)
         true_curve_left = self._curve_on_panel(
             self.engine.x_vis, self.engine.z_refl_vis, left_c, pw, ph, TEAL_A, stroke_width=3.2
         )
-        left_border = Rectangle(width=pw, height=ph, fill_opacity=0.0, stroke_color=GREY_B, stroke_width=1.6).move_to(left_c)
+        left_border = Rectangle(width=pw, height=ph, fill_opacity=0.0, stroke_color=GREY_B, stroke_width=1.6).move_to(
+            left_c
+        )
 
         left_hdr = self._fit_text("TRUE UNDERGROUND (Curved Anticline Trap)", 15, TEAL_A, max_width=5.3).move_to(
-            [left_c[0], py + ph / 2 + 0.50, 0]
+            [left_c[0], py + ph / 2 + 0.62, 0]
         )
         left_sub = self._fit_text("Echoes bounce at 90 deg to the slope — NOT straight down!", 13, GREY_B, max_width=5.3).move_to(
-            [left_c[0], py + ph / 2 + 0.22, 0]
+            [left_c[0], py + ph / 2 + 0.34, 0]
         )
         trap_lbl = self._fit_text("Anticline Reservoir", 14, WHITE).move_to(
             self._phys_to_screen(0.0, 0.72, left_c, pw, ph)
         )
 
-        # Right Panel: Unmigrated Stacked Section (what NMO + Stack actually builds!)
+        # Right Panel: Unmigrated Stacked Wiggle Section (what NMO + Stack actually builds!)
         right_bg = Rectangle(
             width=pw, height=ph, fill_color="#0e1420", fill_opacity=0.95,
             stroke_color=ORANGE, stroke_width=1.8,
         ).move_to(right_c)
         right_hdr = self._fit_text("UNMIGRATED STACK (What NMO + Stack Builds)", 15, ORANGE, max_width=5.3).move_to(
-            [right_c[0], py + ph / 2 + 0.50, 0]
+            [right_c[0], py + ph / 2 + 0.62, 0]
         )
-        right_sub = self._fit_text("Plots each echo straight down beneath the surface sensor", 13, GREY_B, max_width=5.3).move_to(
-            [right_c[0], py + ph / 2 + 0.22, 0]
+        right_sub = self._fit_text("Plots each echo wiggle straight down beneath its sensor", 13, GREY_B, max_width=5.3).move_to(
+            [right_c[0], py + ph / 2 + 0.34, 0]
         )
 
-        # Walking zero-offset midpoint (Source = Receiver) + True Normal Ray + Assumed Vertical Ray
-        ix_start, ix_end = 8, self.engine.nx - 9
-        sensor_dot_l = Dot(radius=0.085, color=YELLOW_C)
-        sensor_dot_r = Dot(radius=0.085, color=YELLOW_C)
-        bounce_dot = Dot(radius=0.075, color=TEAL_A)
-        assumed_dot_l = Dot(radius=0.065, color=ORANGE)
-        assumed_dot_r = Dot(radius=0.075, color=ORANGE)
+        # Build the exact 13 Unmigrated Anticline Wiggle Traces on the Right Panel (revealed as sensor walks!)
+        unmig_baselines, unmig_wiggles = self._build_wiggle_section_on_panel(
+            self.engine.wiggles_unmig, right_c, pw, ph, color=ORANGE, stroke_width=2.2, amp_scale=0.72
+        )
+        for wig in unmig_wiggles:
+            wig.set_stroke(opacity=0.0)
+
+        # Walking zero-offset sensor + True 90-deg Normal Ray + Assumed Vertical Ray
+        x_start = float(self.engine.x_wiggles[0])
+        x_end = float(self.engine.x_wiggles[-1])
+
+        sensor_dot_l = Dot(radius=0.082, color=YELLOW_C)
+        sensor_dot_r = Dot(radius=0.082, color=YELLOW_C)
+        bounce_dot = Dot(radius=0.072, color=TEAL_A)
+        assumed_dot_l = Dot(radius=0.062, color=ORANGE)
+        assumed_dot_r = Dot(radius=0.072, color=ORANGE)
 
         true_ray = Line(ORIGIN, DOWN, color=TEAL_A, stroke_width=2.8)
         assumed_ray_l = DashedLine(ORIGIN, DOWN, color=ORANGE, stroke_width=2.2, dash_length=0.07)
         assumed_ray_r = DashedLine(ORIGIN, DOWN, color=ORANGE, stroke_width=2.0, dash_length=0.07)
+        unmig_peak_guide = VMobject(stroke_color=ORANGE, stroke_width=1.6, stroke_opacity=0.55)
 
-        unmig_trace_curve = VMobject(stroke_color=ORANGE, stroke_width=3.2)
-
-        # Dynamic walk controller
-        ix_tracker = ValueTracker(float(ix_start))
+        xs_tracker = ValueTracker(x_start)
         driver = VectorizedPoint()
         self.add(driver)
 
         def update_walk(_mob):
-            ix = int(np.clip(round(ix_tracker.get_value()), ix_start, ix_end))
-            xs = float(self.engine.x_vis[ix])
-            xb = float(self.engine.x_bounce[ix])
-            zb = float(self.engine.z_bounce[ix])
-            za = float(self.engine.z_unmig_curve[ix])
+            xs = float(np.clip(xs_tracker.get_value(), x_start, x_end))
+            xb = float(np.interp(xs, self.engine.x_vis, self.engine.x_bounce))
+            zb = float(self.engine.z_anticline(xb))
+            za = float(np.interp(xs, self.engine.x_vis, self.engine.z_unmig_curve))
 
             p_surf_l = self._phys_to_screen(xs, 0.0, left_c, pw, ph)
             p_bnc_l = self._phys_to_screen(xb, zb, left_c, pw, ph)
@@ -472,71 +499,79 @@ class SeismicMigrationSim(Scene):
             assumed_dot_r.move_to(p_ass_r)
             assumed_ray_r.put_start_and_end_on(p_surf_r, p_ass_r)
 
-            pts_r = [
-                self._phys_to_screen(float(self.engine.x_vis[k]), float(self.engine.z_unmig_curve[k]), right_c, pw, ph)
-                for k in range(ix_start, ix + 1)
-            ]
-            if len(pts_r) >= 2:
-                unmig_trace_curve.set_points_as_corners(pts_r)
+            # Reveal each vertical anticline wiggle trace as the sensor sweeps past its column
+            step_dx = float(self.engine.x_wiggles[1] - self.engine.x_wiggles[0])
+            for m, xw in enumerate(self.engine.x_wiggles):
+                op = float(np.clip((xs - float(xw) + 0.35 * step_dx) / (0.45 * step_dx), 0.0, 1.0))
+                unmig_wiggles[m].set_stroke(opacity=op)
+
+            mask_g = (self.engine.x_vis >= x_start - 1e-4) & (self.engine.x_vis <= xs + 1e-4)
+            xv_sub = self.engine.x_vis[mask_g]
+            zv_sub = self.engine.z_unmig_curve[mask_g]
+            if len(xv_sub) >= 2:
+                pts_r = [self._phys_to_screen(float(xk), float(zk), right_c, pw, ph) for xk, zk in zip(xv_sub, zv_sub)]
+                unmig_peak_guide.set_points_as_corners(pts_r)
             else:
-                unmig_trace_curve.set_points_as_corners([p_ass_r, p_ass_r + RIGHT * 0.01])
+                unmig_peak_guide.set_points_as_corners([p_ass_r, p_ass_r + RIGHT * 0.01])
 
         update_walk(driver)
 
-        # Compact ray legend under left panel
         ray_legend = VGroup(
             self._fit_text("Solid Teal = True 90 deg Bounce", 13, TEAL_A),
             self._fit_text("  |  ", 13, GREY_B),
-            self._fit_text("Dashed Orange = Assumed Vertical", 13, ORANGE),
-        ).arrange(RIGHT, buff=0.06).move_to([left_c[0], py - ph / 2 - 0.28, 0])
+            self._fit_text("Dashed Orange = Plotted Straight Down", 13, ORANGE),
+        ).arrange(RIGHT, buff=0.06).move_to([left_c[0], py - ph / 2 - 0.26, 0])
 
         self.play(Write(title), FadeIn(subtitle), run_time=0.9)
         self.play(
             FadeIn(left_bg), FadeIn(dome_fill), Create(true_curve_left), FadeIn(left_border),
             FadeIn(left_hdr), FadeIn(left_sub), FadeIn(trap_lbl), FadeIn(ray_legend),
-            FadeIn(right_bg), FadeIn(right_hdr), FadeIn(right_sub),
+            FadeIn(right_bg), Create(unmig_baselines), FadeIn(right_hdr), FadeIn(right_sub),
             run_time=1.1,
         )
         self.add(
             assumed_ray_l, true_ray, sensor_dot_l, bounce_dot, assumed_dot_l,
-            assumed_ray_r, sensor_dot_r, assumed_dot_r, unmig_trace_curve,
+            unmig_peak_guide, unmig_wiggles, assumed_ray_r, sensor_dot_r, assumed_dot_r,
         )
 
-        # Walk midpoint across the entire anticline
+        # Walk midpoint across all 13 columns to build the Unmigrated Anticline Wiggle Section
         driver.add_updater(update_walk)
-        self.play(ix_tracker.animate.set_value(float(ix_end)), run_time=5.2, rate_func=linear)
+        self.play(xs_tracker.animate.set_value(x_end), run_time=5.2, rate_func=linear)
         driver.remove_updater(update_walk)
-        update_walk(driver)
+        for wig in unmig_wiggles:
+            wig.set_stroke(opacity=1.0)
 
-        # Reveal the distortion: overlay True Anticline (dashed Teal) on the Right Panel!
+        # Overlay True Anticline (dashed Teal) on the Right Panel to reveal how smeared the wiggles are!
         true_ghost_right = DashedVMobject(
             self._curve_on_panel(
-                self.engine.x_vis[ix_start : ix_end + 1],
-                self.engine.z_refl_vis[ix_start : ix_end + 1],
-                right_c, pw, ph, TEAL_A, stroke_width=2.6,
+                self.engine.x_vis,
+                self.engine.z_refl_vis,
+                right_c, pw, ph, TEAL_A, stroke_width=2.8,
             ),
             num_dashes=30,
         )
 
-        # Show 2 migration displacement arrows (moving misplaced orange echoes back to true teal flanks)
+        # Two migration arrows pointing from misplaced outer flank wiggle peaks back to true bounce points
         mig_arrows = VGroup()
-        for sample_ix in [22, 77]:
+        for m_idx in [1, 11]:
             p_from = self._phys_to_screen(
-                float(self.engine.x_vis[sample_ix]), float(self.engine.z_unmig_curve[sample_ix]), right_c, pw, ph
+                float(self.engine.x_wiggles[m_idx]), float(self.engine.z_unmig_wiggles[m_idx]), right_c, pw, ph
             )
             p_to = self._phys_to_screen(
-                float(self.engine.x_bounce[sample_ix]), float(self.engine.z_bounce[sample_ix]), right_c, pw, ph
+                float(self.engine.xb_wiggles[m_idx]), float(self.engine.zb_wiggles[m_idx]), right_c, pw, ph
             )
-            mig_arrows.add(Arrow(p_from, p_to, buff=0.06, color=YELLOW_C, stroke_width=2.6, max_tip_length_to_length_ratio=0.22))
+            mig_arrows.add(
+                Arrow(p_from, p_to, buff=0.06, color=YELLOW_C, stroke_width=2.8, max_tip_length_to_length_ratio=0.22)
+            )
 
         err_lbl = self._fit_text(
-            "Anticline looks too WIDE & too SHALLOW on the flanks!", 13, ORANGE, max_width=5.2
-        ).move_to([right_c[0], py - ph / 2 - 0.28, 0])
+            "Anticline wiggles look too WIDE & too SHALLOW on the flanks!", 13, ORANGE, max_width=5.3
+        ).move_to([right_c[0], py - ph / 2 - 0.26, 0])
 
         takeaway = self._fit_text(
-            "What Is Migration? Moving misplaced echoes sideways & back to their true underground bounce point!",
+            "What Is Migration? Moving misplaced echo wiggles sideways & deeper back to their true bounce points!",
             18, YELLOW_C, max_width=12.6,
-        ).move_to([0.0, -3.38, 0])
+        ).move_to([0.0, -3.32, 0])
 
         self.play(
             FadeOut(true_ray), FadeOut(assumed_ray_l), FadeOut(sensor_dot_l), FadeOut(bounce_dot), FadeOut(assumed_dot_l),
@@ -550,41 +585,46 @@ class SeismicMigrationSim(Scene):
         self.wait(2.8)
 
     # -------------------------------------------------------------------------
-    # ACT 2: 2D Forward Wave Simulation & Recording the 10 Surface Traces
+    # ACT 2: 2D Forward Wave Simulation & Recording Surface Anticline Wiggles
     # -------------------------------------------------------------------------
     def act_2_forward_2d_wave_simulation(self):
         title = self._fit_text(
-            "2. How Real 2D Waves Bounce Off the Curved Trap", 28, BLUE_B
-        ).to_edge(UP, buff=0.22)
+            "2. How Real 2D Sound Waves Bounce Off the Anticline", 28, BLUE_B
+        ).to_edge(UP, buff=0.20)
+        subtitle = self._fit_text(
+            "A single surface shot spreads in 2D, bounces off the curved trap at an angle, and records curved echo wiggles!",
+            16, GREY_B, max_width=12.6,
+        ).next_to(title, DOWN, buff=0.09)
 
-        subtitle = MathTex(
-            r"\frac{\partial^2 u}{\partial t^2} = V_p(x,z)^2 \left(\frac{\partial^2 u}{\partial x^2} + \frac{\partial^2 u}{\partial z^2}\right)"
-            r"\;\longrightarrow\;\text{Echoes bounce off the dome to 10 Geophones}",
-            font_size=23, color=GREY_B,
-        ).next_to(title, DOWN, buff=0.10)
-        if subtitle.width > 12.4:
-            subtitle.scale_to_fit_width(12.4)
+        pw, ph = 5.32, 3.60
+        py = -0.50
+        wf_center = np.array([-3.42, py, 0.0])
+        tr_center = np.array([3.42, py, 0.0])
 
-        # Left Panel: 2D Subsurface Wavefield (exact isotropic aspect ratio)
-        wf_center = np.array([-3.25, -0.45, 0.0])
-        wf_w, wf_h = 5.32, 3.60
-        wf_frame = Rectangle(width=wf_w, height=wf_h, stroke_color=BLUE_C, stroke_width=2.0).move_to(wf_center)
-        wf_lbl = self._fit_text("2D Subsurface Wavefield u(x,z,t)", 17, BLUE_B, max_width=5.3).next_to(
-            wf_frame, UP, buff=0.22
+        # Left Panel: 2D Subsurface Wavefield
+        wf_frame = Rectangle(width=pw, height=ph, stroke_color=BLUE_C, stroke_width=2.0).move_to(wf_center)
+        wf_hdr = self._fit_text("2D Sound Wave Bouncing Underground", 16, BLUE_B, max_width=5.3).move_to(
+            [wf_center[0], py + ph / 2 + 0.62, 0]
+        )
+        wf_sub = self._fit_text("Red/Blue = Sound wave spreading & echoing off the dome", 13, GREY_B, max_width=5.3).move_to(
+            [wf_center[0], py + ph / 2 + 0.34, 0]
+        )
+        true_arch_overlay = self._curve_on_panel(
+            self.engine.x_vis, self.engine.z_refl_vis, wf_center, pw, ph, TEAL_A, stroke_width=2.0, stroke_opacity=0.65
         )
 
-        # 10 Geophone triangles + Source dot along top of 2D panel
+        # 10 Receiver triangles + Center Source dot along top of 2D panel
         geophones = VGroup()
         for rx_v in self.engine.rec_x_vis:
-            gx = wf_center[0] - wf_w / 2 + (rx_v / (self.engine.nx - 1)) * wf_w
-            gy = wf_center[1] + wf_h / 2 + 0.08
+            gx = wf_center[0] - pw / 2 + (rx_v / (self.engine.nx - 1)) * pw
+            gy = wf_center[1] + ph / 2 + 0.07
             tri = RegularPolygon(n=3, fill_color=YELLOW_C, fill_opacity=1.0, stroke_color=WHITE, stroke_width=1.0)
-            tri.scale(0.085).rotate(PI).move_to([gx, gy, 0])
+            tri.scale(0.082).rotate(PI).move_to([gx, gy, 0])
             geophones.add(tri)
 
-        src_star = Dot([wf_center[0], wf_center[1] + wf_h / 2 - 0.10, 0], radius=0.09, color=RED_B)
+        src_star = Dot([wf_center[0], wf_center[1] + ph / 2 - 0.09, 0], radius=0.085, color=RED_B)
         refl_tag = self._fit_text("Curved Anticline Trap", 14, YELLOW_B).move_to(
-            self._phys_to_screen(0.0, 0.72, wf_center, wf_w, wf_h)
+            self._phys_to_screen(0.0, 0.72, wf_center, pw, ph)
         )
 
         wf_img_container = Group()
@@ -593,33 +633,34 @@ class SeismicMigrationSim(Scene):
         def set_wf_frame(idx: int):
             rgb = wavefield_to_rgb(self.engine.tot_hist[idx], vmax_tot, self.engine.refl_mask, scale=4)
             img = ImageMobject(rgb)
-            img.width = wf_w
-            img.height = wf_h
+            img.width = pw
+            img.height = ph
             img.move_to(wf_center)
             wf_img_container.submobjects = [img]
 
         set_wf_frame(0)
 
         # Right Panel: 10 Recorded Surface Wiggle Traces (R1 - R10)
-        tr_center = np.array([3.25, -0.45, 0.0])
-        tr_w, tr_h = 5.32, 3.60
         tr_frame = Rectangle(
-            width=tr_w, height=tr_h, fill_color="#0e1420", fill_opacity=0.92,
+            width=pw, height=ph, fill_color="#0e1420", fill_opacity=0.92,
             stroke_color=GREY_B, stroke_width=1.8,
         ).move_to(tr_center)
-        tr_lbl = self._fit_text("Recorded Surface Gather (10 Traces, Time Down)", 17, YELLOW_C, max_width=5.3).next_to(
-            tr_frame, UP, buff=0.22
+        tr_hdr = self._fit_text("Recorded Echo Wiggles (Receivers R1 - R10)", 16, YELLOW_C, max_width=5.3).move_to(
+            [tr_center[0], py + ph / 2 + 0.62, 0]
+        )
+        tr_sub = self._fit_text("Listening time goes down — crest echo arrives earliest!", 13, GREY_B, max_width=5.3).move_to(
+            [tr_center[0], py + ph / 2 + 0.34, 0]
         )
 
         trace_baselines = VGroup()
         trace_headers = VGroup()
         trace_curves = VGroup()
-        col_spacing = tr_w / (self.engine.n_rec + 1)
+        col_spacing = pw / (self.engine.n_rec + 1)
 
         for r in range(self.engine.n_rec):
-            tx = tr_center[0] - tr_w / 2 + (r + 1) * col_spacing
-            top_y = tr_center[1] + tr_h / 2
-            bot_y = tr_center[1] - tr_h / 2
+            tx = tr_center[0] - pw / 2 + (r + 1) * col_spacing
+            top_y = tr_center[1] + ph / 2
+            bot_y = tr_center[1] - ph / 2
             trace_baselines.add(Line([tx, top_y - 0.30, 0], [tx, bot_y + 0.06, 0], color=GREY_D, stroke_width=1.0))
             trace_headers.add(self._fit_text(f"R{r + 1}", 12, YELLOW_C).move_to([tx, top_y - 0.16, 0]))
             trace_curves.add(VMobject(color=YELLOW_C, stroke_width=2.1))
@@ -632,10 +673,10 @@ class SeismicMigrationSim(Scene):
             curr_it = int(np.clip(step_tracker.get_value(), 1, self.engine.nt - 1))
             set_wf_frame(curr_it)
 
-            top_y = tr_center[1] + tr_h / 2 - 0.32
-            usable_h = tr_h - 0.40
+            top_y = tr_center[1] + ph / 2 - 0.32
+            usable_h = ph - 0.40
             for r in range(self.engine.n_rec):
-                tx = tr_center[0] - tr_w / 2 + (r + 1) * col_spacing
+                tx = tr_center[0] - pw / 2 + (r + 1) * col_spacing
                 its = np.arange(0, curr_it, 2)
                 if len(its) > 1:
                     ys = top_y - (its / (self.engine.nt - 1)) * usable_h
@@ -647,8 +688,9 @@ class SeismicMigrationSim(Scene):
         self.play(Write(title), FadeIn(subtitle), run_time=0.9)
         self.add(wf_img_container)
         self.play(
-            Create(wf_frame), FadeIn(wf_lbl), FadeIn(geophones), FadeIn(src_star), FadeIn(refl_tag),
-            Create(tr_frame), FadeIn(tr_lbl), Create(trace_baselines), FadeIn(trace_headers),
+            Create(true_arch_overlay), Create(wf_frame), FadeIn(wf_hdr), FadeIn(wf_sub),
+            FadeIn(geophones), FadeIn(src_star), FadeIn(refl_tag),
+            Create(tr_frame), FadeIn(tr_hdr), FadeIn(tr_sub), Create(trace_baselines), FadeIn(trace_headers),
             run_time=1.0,
         )
         self.add(trace_curves)
@@ -659,265 +701,459 @@ class SeismicMigrationSim(Scene):
         update_act2(driver)
 
         note = self._fit_text(
-            "Now we have the recorded surface echoes — to find WHERE they bounced, we rewind the wave movie!",
+            "Puzzle: Each trace records WHEN an echo arrived, not WHICH ANGLE it came from — how do we move wiggles back?",
             18, YELLOW_C, max_width=12.6,
-        ).move_to([0.0, -3.38, 0])
+        ).move_to([0.0, -3.32, 0])
         self.play(FadeIn(note), run_time=0.8)
         self.wait(2.2)
 
     # -------------------------------------------------------------------------
-    # ACT 3: How Migration Works — 2D Reverse Time Migration (RTM)
+    # ACT 3: How Migration Works — Swinging Anticline Wiggles Back Into Place
     # -------------------------------------------------------------------------
     def act_3_reverse_time_migration(self):
         title = self._fit_text(
-            "3. How Migration Works: Rewinding the Wave Movie (2D RTM)", 27, BLUE_B
-        ).to_edge(UP, buff=0.22)
+            "3. How Migration Works: Swinging Echo Wiggles Back Into Place", 27, BLUE_B
+        ).to_edge(UP, buff=0.20)
+        subtitle = self._fit_text(
+            "A trace only knows HOW FAR an echo traveled — so its true bounce point lies somewhere on a semi-circle!",
+            16, GREY_B, max_width=12.6,
+        ).next_to(title, DOWN, buff=0.09)
 
-        eq = MathTex(
-            r"I(x,z) = \sum_{t} \underbrace{S(x,z,t)}_{\text{Forward Shot Wave}} \cdot "
-            r"\underbrace{R(x,z,t)}_{\text{Rewound Echo Wave}}"
-            r"\;\;\longrightarrow\;\;\text{Bright where both collide!}",
-            font_size=24, color=YELLOW_C,
-        ).next_to(title, DOWN, buff=0.10)
-        if eq.width > 12.4:
-            eq.scale_to_fit_width(12.4)
+        pw, ph = 5.32, 3.60
+        py = -0.50
+        left_c = np.array([-3.42, py, 0.0])
+        right_c = np.array([3.42, py, 0.0])
 
-        # 3 Synchronized 2D Subsurface Panels (exact isotropic aspect ratio 1.478)
-        pw, ph = 3.92, 2.65
-        py = -0.30
-        centers = [
-            np.array([-4.45, py, 0.0]),
-            np.array([0.0, py, 0.0]),
-            np.array([4.45, py, 0.0]),
-        ]
-        headers = [
-            ("1. Forward Shot S(x,z,t)", BLUE_B),
-            ("2. Rewound Echoes R(x,z,t)", ORANGE),
-            ("3. Migrated Image I(x,z)", YELLOW_C),
-        ]
-        sub_notes = [
-            "Sent down through smooth speed V0(z)",
-            "Surface echoes played backward in time",
-            "Lights up where S & R meet in space + time!",
-        ]
+        # =====================================================================
+        # LEFT PANEL: Equal Travel Time = Semi-Circles Tangent to the True Trap
+        # =====================================================================
+        left_bg = Rectangle(
+            width=pw, height=ph, fill_color="#0e1420", fill_opacity=0.95,
+            stroke_color=YELLOW_C, stroke_width=1.8,
+        ).move_to(left_c)
+        left_hdr = self._fit_text("1. WHERE COULD EACH ECHO COME FROM?", 15, YELLOW_C, max_width=5.3).move_to(
+            [left_c[0], py + ph / 2 + 0.62, 0]
+        )
+        left_sub_1 = self._fit_text("Pick 1 flank trace: same travel time = a semi-circle!", 13, GREY_B, max_width=5.3).move_to(
+            [left_c[0], py + ph / 2 + 0.34, 0]
+        )
+        left_sub_2 = self._fit_text("Combine all traces: semi-circles line up on the true trap!", 13, TEAL_A, max_width=5.3).move_to(
+            [left_c[0], py + ph / 2 + 0.34, 0]
+        )
 
-        frames = VGroup()
-        lbls = VGroup()
-        containers = [Group(), Group(), Group()]
+        # Same 13 Unmigrated Anticline Wiggle Traces on the Left Panel
+        l_baselines, l_unmig_wiggles = self._build_wiggle_section_on_panel(
+            self.engine.wiggles_unmig, left_c, pw, ph, color=ORANGE, stroke_width=2.0, amp_scale=0.68
+        )
 
-        for i in range(3):
-            fr = Rectangle(width=pw, height=ph, stroke_color=headers[i][1], stroke_width=2.0).move_to(centers[i])
-            hd = self._fit_text(headers[i][0], 16, headers[i][1], max_width=3.9).next_to(fr, UP, buff=0.14)
-            sb = self._fit_text(sub_notes[i], 13, GREY_B, max_width=3.9).next_to(fr, DOWN, buff=0.14)
-            frames.add(fr)
-            lbls.add(hd, sb)
+        # Focus Flank Trace (Trace 10 on the right flank: x = +0.424)
+        demo_m = 10
+        x_demo = float(self.engine.x_wiggles[demo_m])
+        r_demo = float(self.engine.z_unmig_wiggles[demo_m])
+        xb_demo = float(self.engine.xb_wiggles[demo_m])
+        zb_demo = float(self.engine.zb_wiggles[demo_m])
 
-        # Geophones on top of Center Panel (Backward Receiver Injection)
-        rec_dots = VGroup()
-        for rx_v in self.engine.rec_x_vis:
-            gx = centers[1][0] - pw / 2 + (rx_v / (self.engine.nx - 1)) * pw
-            gy = centers[1][1] + ph / 2 + 0.06
-            tri = RegularPolygon(n=3, fill_color=YELLOW_C, fill_opacity=1.0, stroke_color=WHITE, stroke_width=1.0)
-            tri.scale(0.07).rotate(PI).move_to([gx, gy, 0])
-            rec_dots.add(tri)
+        p_demo_surf = self._phys_to_screen(x_demo, 0.0, left_c, pw, ph)
+        p_demo_vert = self._phys_to_screen(x_demo, r_demo, left_c, pw, ph)
+        p_demo_true = self._phys_to_screen(xb_demo, zb_demo, left_c, pw, ph)
 
-        # Operator symbols between panels
-        op_mul = self._fit_text("x", 28, WHITE).move_to([-2.225, py, 0])
-        op_eq = self._fit_text("=", 28, YELLOW_C).move_to([2.225, py, 0])
+        demo_sensor = Dot(p_demo_surf, radius=0.082, color=YELLOW_C)
+        demo_vert_dot = Dot(p_demo_vert, radius=0.072, color=ORANGE)
+        demo_vert_line = DashedLine(p_demo_surf, p_demo_vert, color=ORANGE, stroke_width=2.2, dash_length=0.07)
+        dist_tag = self._fit_text("Distance d", 12, ORANGE).next_to(demo_vert_line, RIGHT, buff=0.06)
 
-        vmax_s = float(np.percentile(np.abs(self.engine.S_hist), 99.2))
-        vmax_r = float(np.percentile(np.abs(self.engine.R_hist), 99.2))
-        vmax_i = float(np.percentile(np.abs(self.engine.I_single_shot), 99.2))
+        # Swinging compass radius arm tracing the constant-distance semi-circle directly from its tip!
+        theta_min_demo = -0.44 * np.pi
+        theta_max_demo = float(np.arcsin(np.clip((0.485 * self.engine.W - x_demo) / r_demo, -0.95, 0.95)))
+        compass_angle = ValueTracker(theta_max_demo)
+        compass_arm = Line(p_demo_surf, p_demo_vert, color=YELLOW_C, stroke_width=2.5)
+        compass_tip = Dot(p_demo_vert, radius=0.068, color=YELLOW_C)
+        demo_semicircle = VMobject(stroke_color=YELLOW_C, stroke_width=2.6, stroke_opacity=0.95)
+        demo_bounce_dot = Dot(p_demo_true, radius=0.078, color=TEAL_A)
 
-        def update_rtm_panels(idx: int):
-            rgb_s = wavefield_to_rgb(self.engine.S_hist[idx], vmax_s, None, scale=3)
-            rgb_r = wavefield_to_rgb(self.engine.R_hist[idx], vmax_r, None, scale=3)
-            rgb_i = image_to_gold_rgb(self.engine.I_cum[idx], vmax_i, self.engine.refl_mask, gamma=0.68, scale=3)
+        # Fan of constant-traveltime semi-circles across 7 traces showing constructive tangency!
+        fan_indices = [1, 3, 5, 6, 7, 9, 11]
+        fan_arcs = VGroup()
+        fan_sensors = VGroup()
+        fan_tangent_dots = VGroup()
+        for m_f in fan_indices:
+            xf = float(self.engine.x_wiggles[m_f])
+            rf = float(self.engine.z_unmig_wiggles[m_f])
+            xbf = float(self.engine.xb_wiggles[m_f])
+            zbf = float(self.engine.zb_wiggles[m_f])
+            fan_arcs.add(
+                self._clipped_semicircle_on_panel(
+                    xf, rf, left_c, pw, ph, color=YELLOW_B, stroke_width=1.8, stroke_opacity=0.58
+                )
+            )
+            fan_sensors.add(Dot(self._phys_to_screen(xf, 0.0, left_c, pw, ph), radius=0.055, color=YELLOW_C))
+            fan_tangent_dots.add(Dot(self._phys_to_screen(xbf, zbf, left_c, pw, ph), radius=0.062, color=TEAL_A))
 
-            for p_idx, rgb in enumerate([rgb_s, rgb_r, rgb_i]):
-                img = ImageMobject(rgb)
-                img.width = pw
-                img.height = ph
-                img.move_to(centers[p_idx])
-                containers[p_idx].submobjects = [img]
+        envelope_curve_left = self._curve_on_panel(
+            self.engine.x_vis, self.engine.z_refl_vis, left_c, pw, ph, TEAL_A, stroke_width=3.2
+        )
+        left_note_1 = self._fit_text(
+            "Every point on this semi-circle has the exact same echo arrival time!", 13, YELLOW_C, max_width=5.3
+        ).move_to([left_c[0], py - ph / 2 - 0.26, 0])
+        left_note_2 = self._fit_text(
+            "All semi-circles touch along the true rock arch — crossing tails cancel!", 13, TEAL_A, max_width=5.3
+        ).move_to([left_c[0], py - ph / 2 - 0.26, 0])
 
-        t_start_idx, t_end_idx = 18, self.engine.nt - 18
-        update_rtm_panels(t_start_idx)
+        # =====================================================================
+        # RIGHT PANEL: Collapsing the Wide Anticline Wiggles onto the True Trap
+        # =====================================================================
+        right_bg = Rectangle(
+            width=pw, height=ph, fill_color="#0e1420", fill_opacity=0.95,
+            stroke_color=ORANGE, stroke_width=1.8,
+        ).move_to(right_c)
+        right_dome_fill = self._dome_fill_polygon(right_c, pw, ph, fill_opacity=0.38)
+        right_dome_fill.set_opacity(0.0)
+        right_border = Rectangle(
+            width=pw, height=ph, fill_opacity=0.0, stroke_color=ORANGE, stroke_width=1.8
+        ).move_to(right_c)
 
-        t_tracker = ValueTracker(float(t_start_idx))
-        driver = VectorizedPoint()
-        self.add(driver)
+        right_hdr = self._fit_text("2. MIGRATING THE ANTICLINE WIGGLES", 15, ORANGE, max_width=5.3).move_to(
+            [right_c[0], py + ph / 2 + 0.62, 0]
+        )
+        right_sub_before = self._fit_text("Before: Wide, shallow unmigrated anticline wiggles", 13, ORANGE, max_width=5.3).move_to(
+            [right_c[0], py + ph / 2 + 0.34, 0]
+        )
+        right_sub_after = self._fit_text("After: Migrated wiggles focus onto the true trap!", 13, GREEN_B, max_width=5.3).move_to(
+            [right_c[0], py + ph / 2 + 0.34, 0]
+        )
 
-        def rtm_updater(_mob):
-            idx = int(np.clip(t_tracker.get_value(), t_start_idx, t_end_idx))
-            update_rtm_panels(idx)
+        r_baselines, r_morph_wiggles = self._build_wiggle_section_on_panel(
+            self.engine.wiggles_unmig, right_c, pw, ph, color=ORANGE, stroke_width=2.3, amp_scale=0.72
+        )
+        unmig_ghost_right = DashedVMobject(
+            self._curve_on_panel(
+                self.engine.x_vis, self.engine.z_unmig_curve, right_c, pw, ph, ORANGE, stroke_width=1.7, stroke_opacity=0.50
+            ),
+            num_dashes=28,
+        )
+        true_target_right = DashedVMobject(
+            self._curve_on_panel(
+                self.engine.x_vis, self.engine.z_refl_vis, right_c, pw, ph, TEAL_A, stroke_width=2.6
+            ),
+            num_dashes=30,
+        )
 
-        self.play(Write(title), FadeIn(eq), run_time=0.9)
-        self.add(containers[0], containers[1], containers[2])
+        # Curved migration trajectory arrows along the exact circular swing paths on both flanks
+        swing_arrows = VGroup()
+        for m_sw in [1, 3, 9, 11]:
+            p_start = self._phys_to_screen(
+                float(self.engine.x_wiggles[m_sw]), float(self.engine.z_unmig_wiggles[m_sw]), right_c, pw, ph
+            )
+            p_end = self._phys_to_screen(
+                float(self.engine.xb_wiggles[m_sw]), float(self.engine.zb_wiggles[m_sw]), right_c, pw, ph
+            )
+            swing_arrows.add(
+                Arrow(p_start, p_end, buff=0.05, color=YELLOW_C, stroke_width=2.3, max_tip_length_to_length_ratio=0.24)
+            )
+
+        center_arrow = Arrow([-0.64, py, 0], [0.64, py, 0], buff=0.05, color=TEAL_A, stroke_width=3.4)
+        center_lbl = self._fit_text("Migrate", 14, TEAL_A).next_to(center_arrow, UP, buff=0.08)
+
+        right_note = self._fit_text(
+            "Flank wiggles swing inward & deeper — crest wiggle stays put!", 13, GREEN_B, max_width=5.3
+        ).move_to([right_c[0], py - ph / 2 - 0.26, 0])
+
+        # --- Animate Act 3 Step-by-Step ---
+        self.play(Write(title), FadeIn(subtitle), run_time=0.9)
         self.play(
-            Create(frames), FadeIn(lbls), FadeIn(rec_dots), FadeIn(op_mul), FadeIn(op_eq),
-            run_time=1.0,
+            FadeIn(left_bg), Create(l_baselines), FadeIn(l_unmig_wiggles), FadeIn(left_hdr), FadeIn(left_sub_1),
+            GrowArrow(center_arrow), FadeIn(center_lbl),
+            FadeIn(right_bg), FadeIn(right_dome_fill), Create(r_baselines), FadeIn(r_morph_wiggles),
+            Create(unmig_ghost_right), FadeIn(right_border), FadeIn(right_hdr), FadeIn(right_sub_before),
+            run_time=1.2,
         )
 
-        driver.add_updater(rtm_updater)
-        self.play(t_tracker.animate.set_value(float(t_end_idx)), run_time=5.6, rate_func=linear)
-        driver.remove_updater(rtm_updater)
-        rtm_updater(driver)
-
-        # Bridge to Act 4: single center shot illuminates the crest; multi-shot illuminates the flanks!
-        crest_curve = self._curve_on_panel(
-            self.engine.x_vis, self.engine.z_refl_vis, centers[2], pw, ph, TEAL_A, stroke_width=2.2
+        # Step 1: Isolate Flank Trace 10 on the Left Panel & swing its equal-distance semi-circle
+        self.play(
+            *[
+                l_unmig_wiggles[m].animate.set_stroke(
+                    opacity=1.0 if m == demo_m else 0.25,
+                    width=2.8 if m == demo_m else 1.7,
+                )
+                for m in range(self.engine.n_wiggles)
+            ],
+            FadeIn(demo_sensor, scale=1.3),
+            Create(demo_vert_line),
+            FadeIn(demo_vert_dot),
+            FadeIn(dist_tag),
+            run_time=0.9,
         )
-        bridge_note = self._fit_text(
-            "One center shot focuses the dome crest cleanly — next, combine shots across the surface to light up the flanks!",
-            17, YELLOW_C, max_width=12.6,
-        ).move_to([0.0, -3.38, 0])
 
-        self.play(Create(crest_curve), FadeIn(bridge_note), run_time=1.2)
-        self.wait(2.4)
+        compass_driver = VectorizedPoint()
+        self.add(compass_driver, demo_semicircle, compass_arm, compass_tip)
+
+        def update_compass(_mob):
+            th = float(compass_angle.get_value())
+            xp = x_demo + r_demo * np.sin(th)
+            zp = r_demo * np.cos(th)
+            p_tip = self._phys_to_screen(xp, zp, left_c, pw, ph)
+            compass_arm.put_start_and_end_on(p_demo_surf, p_tip)
+            compass_tip.move_to(p_tip)
+
+            # Trail the yellow semi-circle directly from theta_max_demo to current compass tip!
+            th_arr = np.linspace(theta_max_demo, th, 100)
+            x_tr = x_demo + r_demo * np.sin(th_arr)
+            z_tr = r_demo * np.cos(th_arr)
+            valid = (
+                (x_tr >= -0.492 * self.engine.W)
+                & (x_tr <= 0.492 * self.engine.W)
+                & (z_tr >= 0.015)
+                & (z_tr <= 0.985 * self.engine.H)
+            )
+            xv_c, zv_c = x_tr[valid], z_tr[valid]
+            if len(xv_c) >= 2:
+                arc_pts = [self._phys_to_screen(float(xi), float(zi), left_c, pw, ph) for xi, zi in zip(xv_c, zv_c)]
+                demo_semicircle.set_points_as_corners(arc_pts)
+            else:
+                demo_semicircle.set_points_as_corners([p_tip, p_tip + LEFT * 0.005])
+
+        update_compass(compass_driver)
+        compass_driver.add_updater(update_compass)
+        self.play(
+            compass_angle.animate.set_value(theta_min_demo),
+            FadeIn(left_note_1),
+            run_time=1.8,
+            rate_func=smooth,
+        )
+        compass_driver.remove_updater(update_compass)
+        update_compass(compass_driver)
+
+        self.play(
+            compass_arm.animate.put_start_and_end_on(p_demo_surf, p_demo_true),
+            compass_tip.animate.move_to(p_demo_true),
+            FadeIn(demo_bounce_dot, scale=1.5),
+            run_time=0.7,
+        )
+        self.wait(0.6)
+
+        # Step 2: Add neighboring semi-circles -> their tangent envelope reveals the True Anticline!
+        self.play(
+            FadeOut(compass_arm), FadeOut(compass_tip), FadeOut(dist_tag), FadeOut(demo_vert_line), FadeOut(demo_vert_dot),
+            demo_semicircle.animate.set_stroke(opacity=0.45, width=1.8),
+            LaggedStart(*(Create(arc) for arc in fan_arcs), lag_ratio=0.08),
+            FadeIn(fan_sensors),
+            ReplacementTransform(left_sub_1, left_sub_2),
+            run_time=1.5,
+        )
+        self.play(
+            FadeIn(fan_tangent_dots, scale=1.3),
+            Create(envelope_curve_left),
+            ReplacementTransform(left_note_1, left_note_2),
+            Create(true_target_right),
+            LaggedStart(*(GrowArrow(a) for a in swing_arrows), lag_ratio=0.12),
+            run_time=1.3,
+        )
+        self.wait(0.6)
+
+        # Step 3: Animate the 13 Unmigrated Anticline Wiggles collapsing inward onto the True Trap!
+        mig_alpha = ValueTracker(0.0)
+        morph_driver = VectorizedPoint()
+        self.add(morph_driver)
+
+        def update_wiggle_migration(_mob):
+            a = float(mig_alpha.get_value())
+            sec_curr = self.engine.wiggle_section_at_alpha(a)
+            col = interpolate_color(ORANGE, TEAL_A, a)
+            b_col = interpolate_color(ORANGE, GREEN_B, a)
+            right_border.set_stroke(color=b_col)
+            right_dome_fill.set_fill(opacity=0.38 * a)
+            for m in range(self.engine.n_wiggles):
+                pts = self._wiggle_trace_points_on_panel(m, sec_curr[m], right_c, pw, ph, amp_scale=0.72)
+                r_morph_wiggles[m].set_points_as_corners(pts)
+                r_morph_wiggles[m].set_stroke(color=col)
+
+        morph_driver.add_updater(update_wiggle_migration)
+        self.play(
+            mig_alpha.animate.set_value(1.0),
+            right_hdr.animate.set_color(GREEN_B),
+            ReplacementTransform(right_sub_before, right_sub_after),
+            swing_arrows.animate.set_opacity(0.32),
+            FadeIn(right_note),
+            run_time=3.4,
+            rate_func=smooth,
+        )
+        morph_driver.remove_updater(update_wiggle_migration)
+        update_wiggle_migration(morph_driver)
+
+        takeaway = self._fit_text(
+            "Migration swings wide flank wiggles inward & steeper along their travel-time arcs onto the true trap!",
+            18, YELLOW_C, max_width=12.6,
+        ).move_to([0.0, -3.32, 0])
+        self.play(FadeIn(takeaway), run_time=0.9)
+        self.wait(2.6)
 
     # -------------------------------------------------------------------------
-    # ACT 4: The Payoff — Unmigrated Stack vs. Multi-Shot Migrated Image
+    # ACT 4: The Payoff — Unmigrated Wiggles vs. Migrated Wiggles (Drilling!)
     # -------------------------------------------------------------------------
     def act_4_unmigrated_vs_migrated_payoff(self):
         title = self._fit_text(
-            "4. The Payoff: Unmigrated Stack vs. 2D Migration", 28, BLUE_B
-        ).to_edge(UP, buff=0.22)
+            "4. The Payoff: Unmigrated Stack vs. Migrated Wiggle Section", 27, BLUE_B
+        ).to_edge(UP, buff=0.20)
         subtitle = self._fit_text(
-            "Combining 9 shots illuminates the full trap and moves the flanks back to their true underground position!",
-            17, GREY_B, max_width=12.6,
-        ).next_to(title, DOWN, buff=0.10)
+            "Same 13 anticline wiggle traces before & after migration — focusing the flanks so we drill in the right spot!",
+            16, GREY_B, max_width=12.6,
+        ).next_to(title, DOWN, buff=0.09)
 
         pw, ph = 5.32, 3.60
-        py = -0.42
-        left_c = np.array([-3.35, py, 0.0])
-        right_c = np.array([3.35, py, 0.0])
+        py = -0.50
+        left_c = np.array([-3.42, py, 0.0])
+        right_c = np.array([3.42, py, 0.0])
 
-        # Left Panel: Before Migration (Real 2D FD Exploding-Reflector Unmigrated Stack)
-        vmax_unmig = float(np.percentile(np.abs(self.engine.unmig_img), 99.0))
-        rgb_unmig = image_to_gold_rgb(self.engine.unmig_img, vmax_unmig, None, gamma=0.68, scale=4)
-        img_left = ImageMobject(rgb_unmig)
-        img_left.width = pw
-        img_left.height = ph
-        img_left.move_to(left_c)
-
-        left_frame = Rectangle(width=pw, height=ph, stroke_color=ORANGE, stroke_width=2.0).move_to(left_c)
-        left_hdr = self._fit_text("BEFORE MIGRATION (Unmigrated Stack)", 16, ORANGE, max_width=5.3).move_to(
-            [left_c[0], py + ph / 2 + 0.50, 0]
+        # Left Panel: BEFORE MIGRATION (13 Unmigrated Anticline Wiggle Traces)
+        left_bg = Rectangle(
+            width=pw, height=ph, fill_color="#0e1420", fill_opacity=0.95,
+            stroke_color=ORANGE, stroke_width=2.0,
+        ).move_to(left_c)
+        left_dome_hint = self._dome_fill_polygon(left_c, pw, ph, fill_opacity=0.20)
+        left_dome_hint.set_opacity(0.0)
+        l_baselines, l_wiggles = self._build_wiggle_section_on_panel(
+            self.engine.wiggles_unmig, left_c, pw, ph, color=ORANGE, stroke_width=2.3, amp_scale=0.72
         )
-        left_sub = self._fit_text("Flanks look too wide & too shallow!", 13, GREY_B, max_width=5.3).move_to(
-            [left_c[0], py + ph / 2 + 0.22, 0]
+        left_frame = Rectangle(width=pw, height=ph, fill_opacity=0.0, stroke_color=ORANGE, stroke_width=2.0).move_to(
+            left_c
         )
-
-        # Right Panel: After Migration (Starts with 1-Shot RTM -> Smoothly reveals 9-Shot RTM!)
-        vmax_1 = float(np.percentile(np.abs(self.engine.I_single_shot), 99.2))
-        vmax_9 = float(np.percentile(np.abs(self.engine.I_multi_shot), 99.0))
-        rgb_rtm_1 = image_to_gold_rgb(self.engine.I_single_shot, vmax_1, None, gamma=0.65, scale=4)
-        rgb_rtm_9 = image_to_gold_rgb(self.engine.I_multi_shot, vmax_9, None, gamma=0.62, scale=4)
-
-        img_right_1 = ImageMobject(rgb_rtm_1)
-        img_right_1.width = pw
-        img_right_1.height = ph
-        img_right_1.move_to(right_c)
-
-        img_right_9 = ImageMobject(rgb_rtm_9)
-        img_right_9.width = pw
-        img_right_9.height = ph
-        img_right_9.move_to(right_c)
-
-        right_frame = Rectangle(width=pw, height=ph, stroke_color=GREEN_B, stroke_width=2.0).move_to(right_c)
-        right_hdr = self._fit_text("AFTER MIGRATION (2D RTM)", 16, GREEN_B, max_width=5.3).move_to(
-            [right_c[0], py + ph / 2 + 0.50, 0]
+        left_hdr = self._fit_text("BEFORE MIGRATION (Unmigrated Wiggles)", 15, ORANGE, max_width=5.3).move_to(
+            [left_c[0], py + ph / 2 + 0.62, 0]
         )
-        right_sub_1 = self._fit_text("1 Center Shot: Crest lit, flanks dim", 13, YELLOW_C, max_width=5.3).move_to(
-            [right_c[0], py + ph / 2 + 0.22, 0]
-        )
-        right_sub_9 = self._fit_text("9 Shots Combined: Full dome focused in true place!", 13, GREEN_B, max_width=5.3).move_to(
-            [right_c[0], py + ph / 2 + 0.22, 0]
+        left_sub = self._fit_text("Flank wiggles sit too wide & too shallow!", 13, GREY_B, max_width=5.3).move_to(
+            [left_c[0], py + ph / 2 + 0.34, 0]
         )
 
-        # Shot position dots along the top of the right panel (visible shots inside [0, nx-1])
-        shot_dots = VGroup()
-        for sx_v in self.engine.shot_xs_vis:
-            if 0 <= sx_v <= self.engine.nx - 1:
-                gx = right_c[0] - pw / 2 + (sx_v / (self.engine.nx - 1)) * pw
-                gy = right_c[1] + ph / 2 + 0.06
-                shot_dots.add(Dot([gx, gy, 0], radius=0.065, color=YELLOW_C))
+        # Right Panel: AFTER MIGRATION (13 Migrated Anticline Wiggle Traces)
+        right_bg = Rectangle(
+            width=pw, height=ph, fill_color="#0e1420", fill_opacity=0.95,
+            stroke_color=GREEN_B, stroke_width=2.0,
+        ).move_to(right_c)
+        right_dome_fill = self._dome_fill_polygon(right_c, pw, ph, fill_opacity=0.38)
+        r_baselines, r_wiggles = self._build_wiggle_section_on_panel(
+            self.engine.wiggles_mig, right_c, pw, ph, color=TEAL_A, stroke_width=2.4, amp_scale=0.72
+        )
+        right_frame = Rectangle(width=pw, height=ph, fill_opacity=0.0, stroke_color=GREEN_B, stroke_width=2.0).move_to(
+            right_c
+        )
+        right_hdr = self._fit_text("AFTER MIGRATION (Migrated Wiggles)", 15, GREEN_B, max_width=5.3).move_to(
+            [right_c[0], py + ph / 2 + 0.62, 0]
+        )
+        right_sub = self._fit_text("All 13 wiggles lock onto the true reservoir trap!", 13, GREEN_B, max_width=5.3).move_to(
+            [right_c[0], py + ph / 2 + 0.34, 0]
+        )
+
+        center_arrow = Arrow([-0.64, py, 0], [0.64, py, 0], buff=0.05, color=TEAL_A, stroke_width=3.5)
+        arrow_lbl = self._fit_text("Migrate", 14, TEAL_A).next_to(center_arrow, UP, buff=0.08)
 
         # True Anticline reference overlay on both panels (dashed Teal)
         true_overlay_left = DashedVMobject(
-            self._curve_on_panel(self.engine.x_vis, self.engine.z_refl_vis, left_c, pw, ph, TEAL_A, stroke_width=2.4),
+            self._curve_on_panel(self.engine.x_vis, self.engine.z_refl_vis, left_c, pw, ph, TEAL_A, stroke_width=2.6),
             num_dashes=32,
         )
         true_overlay_right = DashedVMobject(
-            self._curve_on_panel(self.engine.x_vis, self.engine.z_refl_vis, right_c, pw, ph, TEAL_A, stroke_width=2.4),
+            self._curve_on_panel(self.engine.x_vis, self.engine.z_refl_vis, right_c, pw, ph, GREEN_B, stroke_width=2.6),
             num_dashes=32,
         )
 
-        # Flank Drilling Comparison at x_drill = +0.38 (ix = 75)
-        drill_ix = 75
-        x_d = float(self.engine.x_vis[drill_ix])
-        z_unmig_d = float(self.engine.z_unmig_curve[drill_ix])
-        z_true_d = float(self.engine.z_refl_vis[drill_ix])
+        # Flank Drilling Test along Flank Trace 11 (x = +0.530: huge gap between unmigrated & true rock!)
+        drill_m = 11
+        x_d = float(self.engine.x_wiggles[drill_m])
+        z_unmig_d = float(self.engine.z_unmig_wiggles[drill_m])
+        z_true_d = float(self.engine.z_true_wiggles[drill_m])
 
-        # Left drill stops at misleading shallow unmigrated bright event (MISSES real reservoir!)
+        def make_mini_rig(top_pt: np.ndarray, rig_color) -> VGroup:
+            rx, ry = float(top_pt[0]), float(top_pt[1])
+            return VGroup(
+                Polygon(
+                    [rx - 0.10, ry, 0], [rx + 0.10, ry, 0],
+                    [rx + 0.032, ry + 0.18, 0], [rx - 0.032, ry + 0.18, 0],
+                    stroke_color=rig_color, stroke_width=1.8, fill_opacity=0.0,
+                ),
+                Line([rx - 0.068, ry + 0.09, 0], [rx + 0.068, ry + 0.09, 0], color=rig_color, stroke_width=1.2),
+            )
+
+        # Left drill stops at misleading shallow unmigrated orange wiggle peak (MISSES real reservoir!)
         l_top = self._phys_to_screen(x_d, 0.0, left_c, pw, ph)
         l_stop = self._phys_to_screen(x_d, z_unmig_d, left_c, pw, ph)
         l_true = self._phys_to_screen(x_d, z_true_d, left_c, pw, ph)
-        drill_miss = VGroup(
-            Line(l_top, l_stop, color=RED_B, stroke_width=2.8),
-            Dot(l_stop, radius=0.075, color=RED_B),
-            DoubleArrow(l_stop, l_true, buff=0.02, color=ORANGE, stroke_width=2.0, tip_length=0.11),
-            self._fit_text("Well Misses!", 13, RED_B).next_to(l_stop, LEFT, buff=0.10),
+        l_rig = make_mini_rig(l_top, RED_B)
+        l_well_line = Line(l_top, l_stop, color=RED_B, stroke_width=3.0)
+        l_miss_badge = VGroup()
+        l_miss_txt = self._fit_text("Misses Trap!", 13, RED_B)
+        l_miss_bg = RoundedRectangle(
+            width=l_miss_txt.width + 0.22, height=l_miss_txt.height + 0.14,
+            corner_radius=0.06, fill_color="#121926", fill_opacity=0.94, stroke_color=RED_B, stroke_width=1.3,
         )
+        l_miss_badge.add(l_miss_bg, l_miss_txt).next_to(l_stop, LEFT, buff=0.14)
+        l_err_arrow = DoubleArrow(l_stop, l_true, buff=0.03, color=YELLOW_C, stroke_width=2.2, tip_length=0.11)
 
-        # Right drill targets migrated bright arch and hits the true reservoir dead-on!
+        # Right drill targets migrated wiggle peak and hits the true anticline reservoir dead-on!
         r_top = self._phys_to_screen(x_d, 0.0, right_c, pw, ph)
         r_hit = self._phys_to_screen(x_d, z_true_d, right_c, pw, ph)
-        drill_hit = VGroup(
-            Line(r_top, r_hit, color=GREEN_B, stroke_width=2.8),
-            Dot(r_hit, radius=0.08, color=GREEN_B),
-            self._fit_text("Exact Hit!", 13, GREEN_B).next_to(r_hit, LEFT, buff=0.10),
+        r_rig = make_mini_rig(r_top, GREEN_B)
+        r_well_line = Line(r_top, r_hit, color=GREEN_B, stroke_width=3.0)
+        r_hit_badge = VGroup()
+        r_hit_txt = self._fit_text("Exact Hit!", 13, GREEN_B)
+        r_hit_bg = RoundedRectangle(
+            width=r_hit_txt.width + 0.22, height=r_hit_txt.height + 0.14,
+            corner_radius=0.06, fill_color="#121926", fill_opacity=0.94, stroke_color=GREEN_B, stroke_width=1.3,
         )
+        r_hit_badge.add(r_hit_bg, r_hit_txt).next_to(r_hit, LEFT, buff=0.14)
 
-        center_arrow = Arrow([-0.52, py, 0], [0.52, py, 0], buff=0.05, color=TEAL_A, stroke_width=3.6)
-        arrow_lbl = self._fit_text("2D RTM", 14, TEAL_A).next_to(center_arrow, UP, buff=0.08)
-
-        self.play(Write(title), FadeIn(subtitle), run_time=0.9)
-        self.play(
-            FadeIn(img_left), Create(left_frame), FadeIn(left_hdr), FadeIn(left_sub),
-            GrowArrow(center_arrow), FadeIn(arrow_lbl),
-            FadeIn(img_right_1), Create(right_frame), FadeIn(right_hdr), FadeIn(right_sub_1),
-            run_time=1.2,
-        )
-        self.wait(1.0)
-
-        # Light up the multi-shot array and smoothly reveal the full 9-shot RTM image!
-        self.play(
-            LaggedStart(*(FadeIn(d, scale=1.5) for d in shot_dots), lag_ratio=0.10),
-            FadeIn(img_right_9),
-            ReplacementTransform(right_sub_1, right_sub_9),
-            run_time=1.8,
-        )
-        self.remove(img_right_1)
-
-        # Overlay the true anticline curve + flank drilling comparison on both panels
-        left_cap = self._fit_text("Dashed Teal = True Rock (Flanks shifted!)", 13, ORANGE, max_width=5.3).move_to(
+        left_cap = self._fit_text("Dashed Teal = True Rock (Orange wiggles shifted!)", 13, ORANGE, max_width=5.3).move_to(
             [left_c[0], py - ph / 2 - 0.26, 0]
         )
-        right_cap = self._fit_text("Dashed Teal locks straight onto Migrated Image!", 13, GREEN_B, max_width=5.3).move_to(
+        right_cap = self._fit_text("Migrated wiggle peaks match the true rock arch!", 13, GREEN_B, max_width=5.3).move_to(
             [right_c[0], py - ph / 2 - 0.26, 0]
         )
-        closing = self._fit_text(
-            "Complete Pipeline: Well Tie & De-blur -> Velocity & NMO -> 2D Migration = Ready for 3D Reservoir Modeling!",
-            17, YELLOW_C, max_width=12.6,
-        ).move_to([0.0, -3.38, 0])
 
+        closing = self._fit_text(
+            "Complete Pipeline: De-blur Wiggles -> Stack Out Noise (NMO) -> Migrate Curves Into True Position!",
+            17, YELLOW_C, max_width=12.4,
+        ).move_to([0.0, -3.32, 0])
+        closing_box = SurroundingRectangle(
+            closing, color=YELLOW_C, buff=0.12, corner_radius=0.08, stroke_width=1.8
+        )
+
+        # --- Animate Act 4 ---
+        self.play(Write(title), FadeIn(subtitle), run_time=0.9)
         self.play(
-            Create(true_overlay_left), Create(true_overlay_right),
-            FadeIn(drill_miss), FadeIn(drill_hit),
-            FadeIn(left_cap), FadeIn(right_cap),
+            FadeIn(left_bg), FadeIn(left_dome_hint), Create(l_baselines),
+            LaggedStart(*(Create(w) for w in l_wiggles), lag_ratio=0.04),
+            Create(left_frame), FadeIn(left_hdr), FadeIn(left_sub),
+            GrowArrow(center_arrow), FadeIn(arrow_lbl),
+            FadeIn(right_bg), FadeIn(right_dome_fill), Create(r_baselines),
+            LaggedStart(*(Create(w) for w in r_wiggles), lag_ratio=0.04),
+            Create(right_frame), FadeIn(right_hdr), FadeIn(right_sub),
+            run_time=1.6,
+        )
+        self.wait(0.8)
+
+        # Overlay the true anticline boundary on both wiggle sections
+        self.play(
+            left_dome_hint.animate.set_fill(opacity=0.24),
+            Create(true_overlay_left),
+            Create(true_overlay_right),
+            FadeIn(left_cap),
+            FadeIn(right_cap),
+            run_time=1.2,
+        )
+
+        # Drill the flank well simultaneously on both wiggle sections!
+        l_stop_dot = Dot(l_stop, radius=0.078, color=RED_B)
+        r_hit_dot = Dot(r_hit, radius=0.085, color=GREEN_B)
+        self.play(FadeIn(l_rig), FadeIn(r_rig), run_time=0.5)
+        self.play(Create(l_well_line), Create(r_well_line), run_time=1.1)
+        self.play(
+            FadeIn(l_stop_dot, scale=1.4),
+            GrowArrow(l_err_arrow),
+            FadeIn(l_miss_badge),
+            FadeIn(r_hit_dot, scale=1.4),
+            Flash(r_hit_dot, color=GREEN_B, flash_radius=0.24),
+            FadeIn(r_hit_badge),
             FadeIn(closing),
-            run_time=1.5,
+            Create(closing_box),
+            run_time=1.3,
         )
         self.wait(3.0)

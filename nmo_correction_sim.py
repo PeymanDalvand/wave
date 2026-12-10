@@ -723,7 +723,7 @@ class NMOCorrectionSim(Scene):
             [xs_g[-1] + 0.28, y_t0_1, 0], [xs_g[-1] + 0.28, y_tfar_1, 0],
             buff=0.02, color=ORANGE, stroke_width=2.4, tip_length=0.14,
         )
-        nmo_lbl = self._fit_text("NMO Delay", 13, ORANGE, max_width=1.2).next_to(nmo_arrow, RIGHT, buff=0.06)
+        nmo_lbl = self._fit_text("Delay increases with offset", 13, ORANGE, max_width=1.2).next_to(nmo_arrow, RIGHT, buff=0.06)
 
         for c in gather_curves:
             c.set_stroke(color=TEAL_A)
@@ -768,10 +768,10 @@ class NMOCorrectionSim(Scene):
             fill_color="#0e1420", fill_opacity=0.92,
             stroke_color=GREY_B, stroke_width=1.6,
         ).move_to([g_x, 0.5 * (y_top + y_bot), 0])
-        g_hdr = self._fit_text("1. Trial NMO Gather (Live Test)", 16, TEAL_A, max_width=5.4).move_to(
+        g_hdr = self._fit_text("photos of a line!", 16, TEAL_A, max_width=5.4).move_to(
             [g_x, y_top + 0.54, 0]
         )
-        status_badge = self._fit_text("Trial Speed: 1350 m/s  |  Too Slow (Bends Up!)", 15, ORANGE, max_width=5.4).move_to(
+        status_badge = self._fit_text("let's find the speed in each layer!", 15, ORANGE, max_width=5.4).move_to(
             [g_x, y_top + 0.22, 0]
         )
 
@@ -854,7 +854,7 @@ class NMOCorrectionSim(Scene):
         v_profile_line = VMobject(stroke_color=GREEN_B, stroke_width=3.2).set_points_as_corners(
             np.column_stack([v_prof_xs, v_prof_ys, np.zeros_like(v_prof_xs)])
         )
-        v_prof_tag = self._fit_text("Picked Speed Profile v_RMS(t0)", 14, GREEN_B, max_width=2.8).move_to(
+        v_prof_tag = self._fit_text("Picked Speed Profile v(t0)", 14, GREEN_B, max_width=2.8).move_to(
             [s_right - 1.50, y_top - 0.28, 0]
         )
 
@@ -923,7 +923,7 @@ class NMOCorrectionSim(Scene):
 
         # Draw the combined depth-varying v_RMS(t0) speed profile
         takeaway = self._fit_text(
-            "Takeaway: Deeper rocks are faster — picking all 3 peaks gives us the speed profile v_RMS(t0)!",
+            "Takeaway: Deeper rocks are faster — picking all 3 peaks gives us the speed profile v(t0)!",
             18, YELLOW_C, max_width=12.6,
         ).move_to([0, -3.38, 0])
 
@@ -1136,6 +1136,14 @@ class NMOCorrectionSim(Scene):
     # ACT 4: The Payoff — Stacking Cancels Noise & Reveals the True Earth
     # -------------------------------------------------------------------------
     def act_4_stacking_payoff(self):
+        nmo_gather = self.model.apply_nmo(
+            self.model.cmp_noisy, self.model.v_rms_profile, stretch_mute=None,
+        )
+        stacked_trace = np.mean(nmo_gather, axis=0)
+        clean_stack = np.mean(self.model.cmp_nmo_unmuted, axis=0)
+        noise_reduction = np.std(self.model.cmp_noisy - self.model.cmp_clean) / max(
+            float(np.std(stacked_trace - clean_stack)), 1e-12,
+        )
         title = self._fit_text(
             "4. The Payoff: Stacking Cancels Noise & Reveals the Earth", 27, BLUE_B
         ).to_edge(UP, buff=0.22)
@@ -1161,17 +1169,17 @@ class NMOCorrectionSim(Scene):
             color=YELLOW_C, stroke_width=1.4, amp_scale=0.62,
         )
 
-        # Column 2: NMO-Corrected + Muted Noisy Gather
+        # Column 2: NMO-Corrected Noisy Gather
         c2_x, c2_w = -0.80, 3.25
         c2_box = Rectangle(
             width=c2_w, height=col_h,
             fill_color="#0e1420", fill_opacity=0.92,
             stroke_color=TEAL_B, stroke_width=1.5,
         ).move_to([c2_x, 0.5 * (y_top + y_bot), 0])
-        c2_hdr = self._fit_text("2. NMO + Stretch Mute", 15, TEAL_A, max_width=3.2).move_to([c2_x, y_top + 0.44, 0])
+        c2_hdr = self._fit_text("2. NMO-Corrected Gather", 15, TEAL_A, max_width=3.2).move_to([c2_x, y_top + 0.44, 0])
         c2_sub = self._fit_text("(Real echoes now line up flat!)", 12, GREEN_B, max_width=3.2).move_to([c2_x, y_top + 0.18, 0])
         c2_curves = self._build_gather_curves(
-            self.model.cmp_noisy_nmo_muted, c2_x, c2_w, y_top, y_bot, self.model.noisy_max,
+            nmo_gather, c2_x, c2_w, y_top, y_bot, self.model.noisy_max,
             color=TEAL_B, stroke_width=1.4, amp_scale=0.62,
         )
 
@@ -1195,14 +1203,14 @@ class NMOCorrectionSim(Scene):
         c3_sub_good = self._fit_text("With NMO: Crisp & Clean!", 12, GREEN_B, max_width=2.1).move_to([c3_x, y_top + 0.18, 0])
 
         stack_max = max(
-            float(np.max(np.abs(self.model.stack_nmo_noisy))),
+            float(np.max(np.abs(stacked_trace))),
             float(np.max(np.abs(self.model.stack_raw_noisy))),
         )
         bad_stack_curve = VMobject(stroke_color=ORANGE, stroke_width=2.5).set_points_as_corners(
             self._vertical_trace_points(c3_x, y_top, y_bot, c3_w * 0.41, self.model.stack_raw_noisy, stack_max, frac=1.0)
         )
         good_stack_curve = VMobject(stroke_color=TEAL_A, stroke_width=2.8).set_points_as_corners(
-            self._vertical_trace_points(c3_x, y_top, y_bot, c3_w * 0.41, self.model.stack_nmo_noisy, stack_max, frac=1.0)
+            self._vertical_trace_points(c3_x, y_top, y_bot, c3_w * 0.41, stacked_trace, stack_max, frac=1.0)
         )
 
         # Column 4: Revealed 4-Layer Subsurface Earth Map (closes the loop with Part 1!)
@@ -1254,7 +1262,7 @@ class NMOCorrectionSim(Scene):
         self.play(Create(bad_stack_curve), run_time=1.0)
         self.wait(1.2)
 
-        # Now apply NMO + Mute in Column 2
+        # Now apply NMO in Column 2
         self.play(
             GrowArrow(arr_12),
             FadeIn(c2_box), FadeIn(c2_hdr), FadeIn(c2_sub), Create(c2_curves),
@@ -1274,11 +1282,11 @@ class NMOCorrectionSim(Scene):
         self.play(FadeOut(sum_bar), run_time=0.35)
 
         # Uncover the 4-layer subsurface Earth image & show the full pipeline takeaway!
-        snr_note = self._fit_text(f"Noise Drops ({self.model.noise_reduction_factor:.1f}x Cleaner!)", 13, GREEN_B, max_width=2.4).move_to(
+        snr_note = self._fit_text(f"Noise Drops ({noise_reduction:.1f}x Cleaner!)", 13, GREEN_B, max_width=2.4).move_to(
             [c3_x, y_bot - 0.26, 0]
         )
         closing = self._fit_text(
-            "Full Pipeline: Well Tie & De-blur -> Velocity Analysis & NMO -> Stretch Mute & Stack = Clean Earth!",
+            "Full Pipeline: Well Tie & De-blur -> Velocity Analysis & NMO -> Stack = Clearer Echoes!",
             18, YELLOW_C, max_width=12.6,
         ).move_to([0, -3.38, 0])
 

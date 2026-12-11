@@ -190,9 +190,6 @@ class WellTieSourceExtraction(Scene):
         self.act_1_same_earth_different_sources()
         self._clear_stage()
 
-        self.act_2_drill_well_for_ground_truth()
-        self._clear_stage()
-
         self.act_3_deterministic_well_tie()
         self._clear_stage()
 
@@ -678,7 +675,7 @@ class WellTieSourceExtraction(Scene):
     # -------------------------------------------------------------------------
     def act_3_deterministic_well_tie(self):
         title = self._fit_text(
-            "3. Deterministic Extraction (Well Tie): Finding the True Pulse", 27, BLUE_B
+            "2. Deriving the Source Pulse at the Well (Well Tie)", 27, BLUE_B
         ).to_edge(UP, buff=0.22)
 
         formula = MathTex(
@@ -838,7 +835,7 @@ class WellTieSourceExtraction(Scene):
         # PART A: THE PURPOSE OF DE-BLURRING (Why we want Layer Spikes)
         # =====================================================================
         title_purpose = self._fit_text(
-            "4. Purpose of De-blurring: Extracting the Layer Spikes", 28, BLUE_B
+            "3. Purpose of De-blurring: Extracting the Layer Spikes", 28, BLUE_B
         ).to_edge(UP, buff=0.22)
         sub_purpose = self._fit_text(
             "A raw trace is smeared by the sound pulse. De-blurring strips the pulse away to leave pure layer spikes.",
@@ -955,10 +952,10 @@ class WellTieSourceExtraction(Scene):
             benefit_top, benefit_bot, purpose_banner,
         ]
         title_how = self._fit_text(
-            "4. How De-blurring Works: Using Our Extracted Pulse Away from the Well", 26, BLUE_B
+            "3. How De-blurring Works: Using Our Extracted Pulse Away from the Well", 26, BLUE_B
         ).to_edge(UP, buff=0.22)
         sub_how = self._fit_text(
-            "Move to a new spot with NO well: build an 'Anti-Pulse' filter from Act 3 to extract the hidden spikes!",
+            "Move to a new spot with NO well: build an 'Anti-Pulse' filter from our extracted pulse to reveal the spikes!",
             17, GREY_B, max_width=12.5,
         ).next_to(title_how, DOWN, buff=0.10)
 
@@ -1154,10 +1151,10 @@ class WellTieSourceExtraction(Scene):
     # -------------------------------------------------------------------------
     def act_5_full_survey_reflectivity_goal(self):
         title = self._fit_text(
-            "5. Back to the Full Survey: From Blurry Traces to Reflectivity", 28, BLUE_B
+            "4. Deriving the Reflectivity Series Across the Entire Seismic Survey", 27, BLUE_B
         ).to_edge(UP, buff=0.20)
         sub_before = self._fit_text(
-            "Remember our 1,000s of blurry survey traces from Act 2, with only ONE well?",
+            "Across the entire seismic survey we have 1,000s of blurry traces and only ONE well...",
             16, GREY_B, max_width=12.5,
         ).next_to(title, DOWN, buff=0.08)
         sub_after = self._fit_text(

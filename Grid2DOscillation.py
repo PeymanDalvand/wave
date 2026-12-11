@@ -195,7 +195,7 @@ class Grid2DOscillation(Scene):
         traces = VGroup(*[VMobject(stroke_color=YELLOW, stroke_width=1.5) for _ in RECEIVER_COLUMNS])
         trace_history = {col: [] for col in RECEIVER_COLUMNS}
 
-        title = Text("Seismic Shot Gather (10 Surface Receivers)", font_size=28).to_edge(UP, buff=0.2)
+        title = Text("2D Wave Propagation on a Mass-Spring Grid", font_size=28).to_edge(UP, buff=0.2)
         self.add(v_springs, h_springs, blocks, receivers, traces, title)
 
         prev_y = grid.position.copy()

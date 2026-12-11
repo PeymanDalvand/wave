@@ -138,6 +138,9 @@ class ImpedanceToReflectivity(Scene):
         self._clear_stage()
 
         self.act_4_spikes_to_seismic_trace()
+        self._clear_stage()
+
+        self.act_5_two_missing_pieces_and_well_location()
 
     # -------------------------------------------------------------------------
     # Shared helpers
@@ -827,3 +830,171 @@ class ImpedanceToReflectivity(Scene):
         ).move_to([0, -3.38, 0])
         self.play(FadeIn(summary), run_time=0.8)
         self.wait(3.0)
+
+    # -------------------------------------------------------------------------
+    # ACT 5: Two Things Are Missing (Reflectivity & Source) + The Well Location
+    # -------------------------------------------------------------------------
+    def act_5_two_missing_pieces_and_well_location(self):
+        title = self._fit_text(
+            "5. What Is Missing in Real Data? Two Unknowns — And One Clue!", 27, BLUE_B
+        ).to_edge(UP, buff=0.20)
+
+        # --- Top Row: Recorded Trace = Reflectivity (Missing #1) * Source (Missing #2) ---
+        row_y = 1.86
+        card_h = 1.56
+
+        # Known Card: Recorded Trace
+        k_cx, k_w = -4.32, 3.45
+        k_box = RoundedRectangle(
+            width=k_w, height=card_h, corner_radius=0.10,
+            fill_color="#101826", fill_opacity=0.95, stroke_color=YELLOW_C, stroke_width=2.0,
+        ).move_to([k_cx, row_y, 0])
+        k_tag = self._fit_text("KNOWN (MEASURED)", 12, YELLOW_C).move_to([k_cx, row_y + 0.52, 0])
+        k_title = self._fit_text("Recorded Trace", 20, WHITE, max_width=3.1).move_to([k_cx, row_y + 0.14, 0])
+        # Mini horizontal wiggle preview
+        ts_mini = np.linspace(0.0, 1.0, 140)
+        ys_mini = (row_y - 0.36) + (self.model.composite_trace[::2][:140] / (float(np.max(np.abs(self.model.composite_trace))) + 1e-12)) * 0.24
+        xs_mini = np.linspace(k_cx - 1.30, k_cx + 1.30, len(ys_mini))
+        k_wiggle = VMobject(stroke_color=YELLOW_C, stroke_width=2.2).set_points_as_corners(
+            np.column_stack([xs_mini, ys_mini, np.zeros_like(xs_mini)])
+        )
+        known_card = VGroup(k_box, k_tag, k_title, k_wiggle)
+
+        eq_sign = self._fit_text("=", 30, WHITE).move_to([-2.26, row_y, 0])
+
+        # Missing #1 Card: Reflectivity
+        m1_cx, m1_w = -0.05, 3.65
+        m1_box = RoundedRectangle(
+            width=m1_w, height=card_h, corner_radius=0.10,
+            fill_color="#171219", fill_opacity=0.96, stroke_color=RED_B, stroke_width=2.2,
+        ).move_to([m1_cx, row_y, 0])
+        m1_tag = self._fit_text("MISSING #1  (UNKNOWN ?)", 12, RED_B).move_to([m1_cx, row_y + 0.52, 0])
+        m1_title = self._fit_text("1. Reflectivity", 21, TEAL_A, max_width=3.3).move_to([m1_cx, row_y + 0.10, 0])
+        m1_desc = self._fit_text("Hidden underground layer spikes", 13, GREY_A, max_width=3.3).move_to([m1_cx, row_y - 0.36, 0])
+        missing1_card = VGroup(m1_box, m1_tag, m1_title, m1_desc)
+
+        conv_sign = self._fit_text("*", 30, WHITE).move_to([2.12, row_y, 0])
+
+        # Missing #2 Card: Source Pulse
+        m2_cx, m2_w = 4.30, 3.65
+        m2_box = RoundedRectangle(
+            width=m2_w, height=card_h, corner_radius=0.10,
+            fill_color="#171219", fill_opacity=0.96, stroke_color=RED_B, stroke_width=2.2,
+        ).move_to([m2_cx, row_y, 0])
+        m2_tag = self._fit_text("MISSING #2  (UNKNOWN ?)", 12, RED_B).move_to([m2_cx, row_y + 0.52, 0])
+        m2_title = self._fit_text("2. Source Pulse", 21, ORANGE, max_width=3.3).move_to([m2_cx, row_y + 0.10, 0])
+        m2_desc = self._fit_text("Exact sound pulse inside the Earth", 13, GREY_A, max_width=3.3).move_to([m2_cx, row_y - 0.36, 0])
+        missing2_card = VGroup(m2_box, m2_tag, m2_title, m2_desc)
+
+        # --- Bottom Section: 2D Survey & The ONE Location Where We Can Derive Reflectivity (The Well!) ---
+        sec_left, sec_right = -5.65, 5.65
+        sec_top, sec_bot = 0.18, -2.55
+        sec_w = sec_right - sec_left
+        sec_h = sec_top - sec_bot
+
+        sec_box = Rectangle(
+            width=sec_w, height=sec_h,
+            fill_color="#0c121d", fill_opacity=0.95,
+            stroke_color=GREY_B, stroke_width=1.6,
+        ).move_to([0.0, 0.5 * (sec_top + sec_bot), 0])
+
+        sec_hdr = self._fit_text(
+            "Seismic Survey Across Miles: Where Can We Find Reflectivity Directly?",
+            15, GREY_A, max_width=9.6,
+        ).move_to([0.85, sec_top + 0.42, 0])
+
+        n_survey = 26
+        well_idx = 6
+        xs_tr = np.linspace(sec_left + 0.32, sec_right - 0.32, n_survey)
+        dx_tr = xs_tr[1] - xs_tr[0]
+        max_tr = float(np.max(np.abs(self.model.composite_trace))) + 1e-12
+
+        survey_traces = VGroup()
+        for j, x0 in enumerate(xs_tr):
+            u = j / (n_survey - 1)
+            shift_samples = int(round((0.04 * np.sin(2.0 * np.pi * u) + 0.025 * u) * self.model.nt))
+            tr_col = np.roll(self.model.composite_trace, shift_samples)
+            if shift_samples > 0:
+                tr_col[:shift_samples] = 0.0
+            is_well = (j == well_idx)
+            pts = self._vertical_trace_points(
+                x0, sec_top - 0.06, sec_bot + 0.06,
+                dx_tr * (0.48 if is_well else 0.38), tr_col, max_tr,
+            )
+            survey_traces.add(
+                VMobject(
+                    stroke_color=TEAL_B,
+                    stroke_width=1.35,
+                    stroke_opacity=0.65,
+                ).set_points_as_corners(pts)
+            )
+
+        # Well rig + borehole at well_idx
+        wx = float(xs_tr[well_idx])
+        well_line = DashedLine(
+            [wx, sec_top, 0], [wx, sec_bot, 0],
+            color=YELLOW_C, stroke_width=2.6, dash_length=0.08,
+        )
+        well_rig = VGroup(
+            Polygon(
+                [wx - 0.22, sec_top, 0], [wx + 0.22, sec_top, 0],
+                [wx + 0.07, sec_top + 0.44, 0], [wx - 0.07, sec_top + 0.44, 0],
+                stroke_color=YELLOW_C, stroke_width=2.2, fill_opacity=0.0,
+            ),
+            Line([wx - 0.14, sec_top + 0.21, 0], [wx + 0.14, sec_top + 0.21, 0], color=YELLOW_C, stroke_width=1.5),
+            self._fit_text("WELL LOCATION", 13, YELLOW_C).move_to([wx, sec_top + 0.64, 0]),
+        )
+
+        well_callout_bg = RoundedRectangle(
+            width=5.45, height=1.18, corner_radius=0.10,
+            fill_color="#1B2418", fill_opacity=0.96, stroke_color=YELLOW_C, stroke_width=2.0,
+        ).move_to([1.95, -1.18, 0])
+        well_callout_txt = VGroup(
+            self._fit_text("ONE Location Gives Us Reflectivity!", 18, YELLOW_C, max_width=5.05),
+            self._fit_text("At the Well Location, we lower Well Logs into", 14, WHITE, max_width=5.05),
+            self._fit_text("the borehole to derive Reflectivity directly!", 14, TEAL_A, max_width=5.05),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.09).move_to(well_callout_bg)
+        well_arrow = Arrow(
+            well_callout_bg.get_left() + LEFT * 0.04,
+            [wx + 0.14, -1.18, 0],
+            buff=0.05, color=YELLOW_C, stroke_width=3.0,
+        )
+
+        takeaway = self._fit_text(
+            "Next Step: Go into that Well Location and use Well Logs to derive the Reflectivity Series!",
+            18, YELLOW_C, max_width=12.6,
+        ).move_to([0.0, -3.38, 0])
+
+        # Animate Act 5
+        self.play(Write(title), run_time=0.8)
+        self.play(FadeIn(known_card), FadeIn(eq_sign), run_time=0.8)
+        self.play(
+            FadeIn(missing1_card, shift=UP * 0.10),
+            FadeIn(conv_sign),
+            FadeIn(missing2_card, shift=UP * 0.10),
+            run_time=1.2,
+        )
+        self.wait(2.0)
+
+        self.play(
+            FadeIn(sec_box),
+            FadeIn(sec_hdr),
+            LaggedStart(*(Create(c) for c in survey_traces), lag_ratio=0.025),
+            run_time=1.3,
+        )
+        self.play(
+            FadeIn(well_rig, shift=DOWN * 0.10),
+            Create(well_line),
+            survey_traces[well_idx].animate.set_stroke(color=YELLOW_C, width=2.8, opacity=1.0),
+            m1_box.animate.set_stroke(color=TEAL_A, width=2.8),
+            run_time=1.1,
+        )
+        self.play(
+            FadeIn(well_callout_bg),
+            FadeIn(well_callout_txt),
+            GrowArrow(well_arrow),
+            FadeIn(takeaway),
+            run_time=1.1,
+        )
+        self.wait(3.0)
+

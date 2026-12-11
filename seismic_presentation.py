@@ -1,17 +1,18 @@
-"""Unified live-narration video presentation for the 8 seismic imaging simulations.
+"""Unified live-narration video presentation for the 9 seismic imaging scenes.
 
-Combines all 8 active root simulation scenes (ignoring ``extra/``) into a
+Combines all 9 active root simulation scenes (ignoring ``extra/``) into a
 cohesive, speaker-paced presentation with chapter title cards, progress strip,
 opening roadmap, and closing workflow summary:
 
   1. MarineAcquisitionBlackBox  (marine_acquisition_black_box_sim.py)
-  2. MassSpringToAcousticWave   (acoustic_derivation_sim.py)
-  3. Grid2DOscillation          (Grid2DOscillation.py)
-  4. WellLogsToVelocityAndWave  (well_log_to_wave_sim.py)
-  5. ImpedanceToReflectivity    (impedance_to_reflectivity_sim.py)
-  6. WellTieSourceExtraction    (well_tie_source_extraction_sim.py)
-  7. NMOCorrectionSim           (nmo_correction_sim.py)
-  8. SeismicMigrationSim        (seismic_migration_sim.py)
+  2. TwoTraceApproaches         (two_trace_approaches_sim.py)
+  3. MassSpringToAcousticWave   (acoustic_derivation_sim.py)
+  4. Grid2DOscillation          (Grid2DOscillation.py)
+  5. WellLogsToVelocityAndWave  (well_log_to_wave_sim.py)
+  6. ImpedanceToReflectivity    (impedance_to_reflectivity_sim.py)
+  7. WellTieSourceExtraction    (well_tie_source_extraction_sim.py)
+  8. NMOCorrectionSim           (nmo_correction_sim.py)
+  9. SeismicMigrationSim        (seismic_migration_sim.py)
 
 Render the full presentation (1080p60 high quality or 480p15 preview):
     manim -qh seismic_presentation.py SeismicVideoPresentation
@@ -19,7 +20,8 @@ Render the full presentation (1080p60 high quality or 480p15 preview):
 
 Or render any individual paced chapter standalone:
     manim -qh seismic_presentation.py Chapter1Acquisition
-    manim -qh seismic_presentation.py Chapter8SeismicMigrationRTM
+    manim -qh seismic_presentation.py Chapter2TwoApproaches
+    manim -qh seismic_presentation.py Chapter9SeismicMigrationRTM
 """
 
 from dataclasses import dataclass
@@ -29,6 +31,7 @@ from manim import *
 import numpy as np
 
 from marine_acquisition_black_box_sim import MarineAcquisitionBlackBox
+from two_trace_approaches_sim import TwoTraceApproaches
 from acoustic_derivation_sim import MassSpringToAcousticWave
 from Grid2DOscillation import Grid2DOscillation
 from well_log_to_wave_sim import WellLogsToVelocityAndWave
@@ -82,6 +85,14 @@ CHAPTERS: tuple[ChapterSpec, ...] = (
     ),
     ChapterSpec(
         number=2,
+        short_tag="Two Ways",
+        title="Two Ways to Look at Recorded Traces",
+        subtitle="Wave-equation physics vs. No-wave-equation travel-time tomography",
+        speaking_prompt="Surprisingly, the no-wave-equation (tomography) route is the main way we look into traces.",
+        scene_cls=TwoTraceApproaches,
+    ),
+    ChapterSpec(
+        number=3,
         short_tag="Wave Physics",
         title="From Mass-Spring Chains to the Wave Equation",
         subtitle="Oscillation amplitude, coupled neighbors, and the continuum limit",
@@ -89,7 +100,7 @@ CHAPTERS: tuple[ChapterSpec, ...] = (
         scene_cls=MassSpringToAcousticWave,
     ),
     ChapterSpec(
-        number=3,
+        number=4,
         short_tag="2D Lattice",
         title="A 2D Lattice Shot Gather",
         subtitle="Wavefront spreading, layer reflection, and 10 scrolling receiver traces",
@@ -97,7 +108,7 @@ CHAPTERS: tuple[ChapterSpec, ...] = (
         scene_cls=Grid2DOscillation,
     ),
     ChapterSpec(
-        number=4,
+        number=5,
         short_tag="Well Logs",
         title="Unlocking Wave Speed from Well Logs",
         subtitle="Wireline logging (Gamma Ray, Density, Sonic) and 1D wave simulation",
@@ -105,7 +116,7 @@ CHAPTERS: tuple[ChapterSpec, ...] = (
         scene_cls=WellLogsToVelocityAndWave,
     ),
     ChapterSpec(
-        number=5,
+        number=6,
         short_tag="Impedance",
         title="Acoustic Impedance & Reflectivity Spikes",
         subtitle="Why rock contrasts echo while uniform rock interiors stay silent",
@@ -113,7 +124,7 @@ CHAPTERS: tuple[ChapterSpec, ...] = (
         scene_cls=ImpedanceToReflectivity,
     ),
     ChapterSpec(
-        number=6,
+        number=7,
         short_tag="Well Tie",
         title="The Source Pulse, Well Ties & De-blurring",
         subtitle="Extracting the unknown source wavelet to sharpen the seismic survey",
@@ -121,7 +132,7 @@ CHAPTERS: tuple[ChapterSpec, ...] = (
         scene_cls=WellTieSourceExtraction,
     ),
     ChapterSpec(
-        number=7,
+        number=8,
         short_tag="NMO & Stack",
         title="Normal Moveout (NMO) & Multi-Offset Stacking",
         subtitle="Velocity semblance, hyperbola flattening, stretch mute, and noise cancellation",
@@ -129,7 +140,7 @@ CHAPTERS: tuple[ChapterSpec, ...] = (
         scene_cls=NMOCorrectionSim,
     ),
     ChapterSpec(
-        number=8,
+        number=9,
         short_tag="2D RTM",
         title="Seismic Migration & 2D Reverse Time Migration",
         subtitle="Rewinding the 2D wavefield to focus curved structures into true position",
@@ -275,7 +286,7 @@ class PacedPresentationBase(Scene):
     # -------------------------------------------------------------------------
     def _build_progress_strip(self, active_number: int) -> VGroup:
         total = len(CHAPTERS)
-        xs = np.linspace(-5.85, 5.85, total)
+        xs = np.linspace(-5.95, 5.95, total)
         y = 3.22
 
         track = Line([xs[0], y, 0], [xs[-1], y, 0], color=GREY_D, stroke_width=2.2)
@@ -300,9 +311,9 @@ class PacedPresentationBase(Scene):
             ).move_to([x, y, 0])
             num_lbl = self._fit_text(str(num), 13 if num != active_number else 15, txt_c).move_to(circ)
             tag_lbl = self._fit_text(
-                spec.short_tag, 12 if num != active_number else 13,
+                spec.short_tag, 11 if num != active_number else 12,
                 YELLOW_C if num == active_number else (TEAL_B if num < active_number else GREY_C),
-                max_width=1.42,
+                max_width=1.28,
             ).next_to(circ, DOWN, buff=0.10)
             nodes.add(VGroup(circ, num_lbl))
             tags.add(tag_lbl)
@@ -315,48 +326,49 @@ class PacedPresentationBase(Scene):
         eyebrow = self._fit_text(
             "SEISMIC IMAGING PRESENTATION  •  FROM SURFACE ECHOES TO SUBSURFACE MAPS",
             15, TEAL_B, max_width=11.8,
-        ).move_to([0, 2.35, 0])
+        ).move_to([0, 2.75, 0])
 
         main_title = self._fit_text(
             "Revealing the Underground with Sound Waves",
-            40, WHITE, max_width=12.2,
-        ).move_to([0, 1.45, 0])
+            39, WHITE, max_width=12.2,
+        ).move_to([0, 1.98, 0])
 
-        divider = Line([-4.6, 0.85, 0], [4.6, 0.85, 0], color=BLUE_D, stroke_width=2.0)
+        divider = Line([-4.6, 1.44, 0], [4.6, 1.44, 0], color=BLUE_D, stroke_width=2.0)
 
         subtitle = self._fit_text(
-            "Wave Physics  •  Well Logs & Impedance  •  Well-Tie De-blurring  •  NMO Stacking  •  2D RTM",
-            20, BLUE_B, max_width=12.2,
-        ).move_to([0, 0.32, 0])
+            "Tomography vs. Wave Physics  •  Well Logs & Impedance  •  Well-Tie De-blurring  •  NMO & 2D RTM",
+            18, BLUE_B, max_width=12.2,
+        ).move_to([0, 0.96, 0])
 
-        # 2x4 roadmap grid previewing the 8 chapters
+        # 3x3 roadmap grid previewing the 9 chapters
         cards = VGroup()
         for spec in CHAPTERS:
             box = RoundedRectangle(
-                width=2.95, height=0.88, corner_radius=0.10,
+                width=3.92, height=0.80, corner_radius=0.10,
                 fill_color="#131B2B", fill_opacity=0.95,
-                stroke_color=BLUE_D if spec.number <= 4 else TEAL_D, stroke_width=1.5,
+                stroke_color=BLUE_D if spec.number <= 5 else TEAL_D, stroke_width=1.5,
             )
             num_txt = self._fit_text(f"0{spec.number}", 14, YELLOW_C).move_to(
-                box.get_corner(UL) + np.array([0.30, -0.24, 0])
+                box.get_corner(UL) + np.array([0.30, -0.22, 0])
             )
-            tag_txt = self._fit_text(spec.short_tag, 17, WHITE, max_width=2.15).next_to(
+            tag_txt = self._fit_text(spec.short_tag, 16, WHITE, max_width=3.10).next_to(
                 num_txt, RIGHT, buff=0.14
             )
-            desc_txt = self._fit_text(spec.title, 11, GREY_B, max_width=2.68).move_to(
-                box.get_center() + np.array([0.0, -0.18, 0])
+            desc_txt = self._fit_text(spec.title, 11, GREY_B, max_width=3.60).move_to(
+                box.get_center() + np.array([0.0, -0.17, 0])
             )
             cards.add(VGroup(box, num_txt, tag_txt, desc_txt))
 
-        row1 = VGroup(*cards[:4]).arrange(RIGHT, buff=0.22)
-        row2 = VGroup(*cards[4:]).arrange(RIGHT, buff=0.22)
-        roadmap = VGroup(row1, row2).arrange(DOWN, buff=0.24).move_to([0, -1.55, 0])
+        row1 = VGroup(*cards[:3]).arrange(RIGHT, buff=0.24)
+        row2 = VGroup(*cards[3:6]).arrange(RIGHT, buff=0.24)
+        row3 = VGroup(*cards[6:]).arrange(RIGHT, buff=0.24)
+        roadmap = VGroup(row1, row2, row3).arrange(DOWN, buff=0.20).move_to([0, -1.32, 0])
 
         Scene.play(self, FadeIn(eyebrow), Write(main_title), Create(divider), run_time=1.2)
         Scene.play(
             self,
             FadeIn(subtitle),
-            LaggedStart(*(FadeIn(c, shift=UP * 0.12) for c in cards), lag_ratio=0.08),
+            LaggedStart(*(FadeIn(c, shift=UP * 0.12) for c in cards), lag_ratio=0.07),
             run_time=1.4,
         )
         Scene.wait(self, OPENING_CARD_HOLD)
@@ -401,50 +413,52 @@ class PacedPresentationBase(Scene):
     def play_closing_card(self):
         self.camera.background_color = BG_COLOR
 
-        eyebrow = self._fit_text("COMPLETE SEISMIC IMAGING WORKFLOW", 15, TEAL_B).move_to([0, 3.05, 0])
+        eyebrow = self._fit_text("COMPLETE SEISMIC IMAGING WORKFLOW", 15, TEAL_B).move_to([0, 3.12, 0])
         title = self._fit_text(
             "From Surface Echoes to True Subsurface Structure",
-            36, WHITE, max_width=12.0,
-        ).move_to([0, 2.35, 0])
+            35, WHITE, max_width=12.0,
+        ).move_to([0, 2.46, 0])
 
         summary_points = [
-            ("01  Acquisition", "Record surface echo gathers over the subsurface black box"),
-            ("02  Wave Equation", "Link rock stiffness & density to wave speed v = √(κ / ρ)"),
-            ("03  2D Lattice", "Model wavefront spreading & multi-receiver shot gathers"),
-            ("04  Well Logs", "Measure true depth velocity Vp(z) & density in a borehole"),
-            ("05  Impedance", "Turn impedance steps Z = ρ·Vp into boundary reflectivity spikes"),
-            ("06  Well Tie", "Extract the source pulse & de-blur ringing seismic traces"),
-            ("07  NMO & Stack", "Flatten multi-offset hyperbolas & stack out random noise"),
-            ("08  2D RTM", "Migrate tilted reflections back to the true anticline trap"),
+            ("01  Acquisition", "Record surface echo traces over the black box"),
+            ("02  Two Ways", "Wave equation vs. main tomography approach"),
+            ("03  Wave Equation", "Link stiffness & density via v = √(κ / ρ)"),
+            ("04  2D Lattice", "Model wavefronts & 10-receiver shot gathers"),
+            ("05  Well Logs", "Measure depth velocity Vp(z) in a borehole"),
+            ("06  Impedance", "Turn Z = ρ·Vp steps into reflectivity spikes"),
+            ("07  Well Tie", "Extract the source pulse & de-blur traces"),
+            ("08  NMO & Stack", "Flatten CMP hyperbolas & stack out noise"),
+            ("09  2D RTM", "Migrate tilted echoes to the anticline trap"),
         ]
 
         items = VGroup()
         for head, body in summary_points:
             card = RoundedRectangle(
-                width=5.85, height=0.86, corner_radius=0.10,
+                width=3.92, height=0.84, corner_radius=0.10,
                 fill_color="#131B2B", fill_opacity=0.95, stroke_color=BLUE_D, stroke_width=1.5,
             )
-            h_txt = self._fit_text(head, 17, YELLOW_C, max_width=5.4).move_to(
-                card.get_top() + np.array([0.0, -0.24, 0])
-            ).align_to(card.get_left() + np.array([0.22, 0, 0]), LEFT)
-            b_txt = self._fit_text(body, 14, GREY_A, max_width=5.4).move_to(
-                card.get_bottom() + np.array([0.0, 0.24, 0])
-            ).align_to(card.get_left() + np.array([0.22, 0, 0]), LEFT)
+            h_txt = self._fit_text(head, 16, YELLOW_C, max_width=3.55).move_to(
+                card.get_top() + np.array([0.0, -0.23, 0])
+            ).align_to(card.get_left() + np.array([0.20, 0, 0]), LEFT)
+            b_txt = self._fit_text(body, 12, GREY_A, max_width=3.55).move_to(
+                card.get_bottom() + np.array([0.0, 0.22, 0])
+            ).align_to(card.get_left() + np.array([0.20, 0, 0]), LEFT)
             items.add(VGroup(card, h_txt, b_txt))
 
-        left_col = VGroup(*items[:4]).arrange(DOWN, buff=0.20)
-        right_col = VGroup(*items[4:]).arrange(DOWN, buff=0.20)
-        grid = VGroup(left_col, right_col).arrange(RIGHT, buff=0.36).move_to([0, -0.25, 0])
+        r1 = VGroup(*items[:3]).arrange(RIGHT, buff=0.24)
+        r2 = VGroup(*items[3:6]).arrange(RIGHT, buff=0.24)
+        r3 = VGroup(*items[6:]).arrange(RIGHT, buff=0.24)
+        grid = VGroup(r1, r2, r3).arrange(DOWN, buff=0.22).move_to([0, -0.25, 0])
 
         closing_note = self._fit_text(
-            "Physics + Well Ground Truth + Signal Processing + Wavefield Migration = Subsurface Image",
+            "Physics + Tomography + Well Ground Truth + Signal Processing + Migration = Subsurface Image",
             18, TEAL_A, max_width=12.2,
-        ).move_to([0, -3.25, 0])
+        ).move_to([0, -3.28, 0])
 
         Scene.play(self, FadeIn(eyebrow), Write(title), run_time=1.0)
         Scene.play(
             self,
-            LaggedStart(*(FadeIn(it, shift=UP * 0.10) for it in items), lag_ratio=0.09),
+            LaggedStart(*(FadeIn(it, shift=UP * 0.10) for it in items), lag_ratio=0.08),
             run_time=1.6,
         )
         Scene.play(self, FadeIn(closing_note), run_time=0.8)
@@ -464,7 +478,7 @@ class PacedPresentationBase(Scene):
 # FULL END-TO-END PRESENTATION SCENE
 # =============================================================================
 class SeismicVideoPresentation(PacedPresentationBase):
-    """Complete 8-chapter live-narration video presentation."""
+    """Complete 9-chapter live-narration video presentation."""
 
     def construct(self):
         self.play_opening_card()
@@ -481,36 +495,41 @@ class Chapter1Acquisition(PacedPresentationBase):
         self.run_chapter(CHAPTERS[0], include_card=True, clear_after=False)
 
 
-class Chapter2AcousticDerivation(PacedPresentationBase):
+class Chapter2TwoApproaches(PacedPresentationBase):
     def construct(self):
         self.run_chapter(CHAPTERS[1], include_card=True, clear_after=False)
 
 
-class Chapter3LatticeShotGather(PacedPresentationBase):
+class Chapter3AcousticDerivation(PacedPresentationBase):
     def construct(self):
         self.run_chapter(CHAPTERS[2], include_card=True, clear_after=False)
 
 
-class Chapter4WellLogsToWave(PacedPresentationBase):
+class Chapter4LatticeShotGather(PacedPresentationBase):
     def construct(self):
         self.run_chapter(CHAPTERS[3], include_card=True, clear_after=False)
 
 
-class Chapter5ImpedanceToReflectivity(PacedPresentationBase):
+class Chapter5WellLogsToWave(PacedPresentationBase):
     def construct(self):
         self.run_chapter(CHAPTERS[4], include_card=True, clear_after=False)
 
 
-class Chapter6WellTieDeconvolution(PacedPresentationBase):
+class Chapter6ImpedanceToReflectivity(PacedPresentationBase):
     def construct(self):
         self.run_chapter(CHAPTERS[5], include_card=True, clear_after=False)
 
 
-class Chapter7NMOCorrectionAndStack(PacedPresentationBase):
+class Chapter7WellTieDeconvolution(PacedPresentationBase):
     def construct(self):
         self.run_chapter(CHAPTERS[6], include_card=True, clear_after=False)
 
 
-class Chapter8SeismicMigrationRTM(PacedPresentationBase):
+class Chapter8NMOCorrectionAndStack(PacedPresentationBase):
     def construct(self):
         self.run_chapter(CHAPTERS[7], include_card=True, clear_after=False)
+
+
+class Chapter9SeismicMigrationRTM(PacedPresentationBase):
+    def construct(self):
+        self.run_chapter(CHAPTERS[8], include_card=True, clear_after=False)

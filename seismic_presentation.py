@@ -1,30 +1,32 @@
-"""Unified live-narration video presentation following the custom 12-part story arc.
+"""Unified live-narration video presentation following the custom 13-part story arc.
 
 Narrative sequence (``SeismicVideoPresentation`` — ignoring ``extra/``):
-  01. Pure Wave Equation Opening (``MassSpringToAcousticWave``) — no seismic context yet!
-  02. Fun 2D Grid Wave Propagation Demo (``Grid2DOscillation``)
-  03. Marine Seismic Acquisition: Boat, Black Box & Trace Box (``MarineAcquisitionBlackBox``)
-  04. Two Approaches to Look at the Recorded Trace Box: Wave Equation vs.
+  01. What Is an Acoustic Wave: Speaking Person, Particle at Distance R & Time T,
+      Answered by the Wave Equation (``AcousticWaveQuestionSim``)
+  02. Pure Wave Equation Opening (``MassSpringToAcousticWave``) — no seismic context yet!
+  03. Fun 2D Grid Wave Propagation Demo (``Grid2DOscillation``)
+  04. Marine Seismic Acquisition: Boat, Black Box & Trace Box (``MarineAcquisitionBlackBox``)
+  05. Two Approaches to Look at the Recorded Trace Box: Wave Equation vs.
       No Wave Equation / Tomography — surprisingly the main approach! (``TwoTraceApproaches``)
-  05. What Is Reflectivity + Two Missing Pieces (Reflectivity & Source) +
+  06. What Is Reflectivity + Two Missing Pieces (Reflectivity & Source) +
       One Location Where We Can Derive Reflectivity: The Well! (``ImpedanceToReflectivity``)
-  06. Deriving the Reflectivity Series from Well Logs (``WellLogsToVelocityAndWave``)
-  07. Why the Source Pulse Matters + Deriving the Source Pulse at the Well +
+  07. Deriving the Reflectivity Series from Well Logs (``WellLogsToVelocityAndWave``)
+  08. Why the Source Pulse Matters + Deriving the Source Pulse at the Well +
       Deriving Reflectivity Across the Whole Survey (``WellTieSourceExtraction``)
-  08. "Are We Happy Now? NO — Heavy Noise!" -> Multi-Angle Photographs (``AreWeHappyNoiseBridge``)
-  09. Multi-Angle CMP Illumination, Velocity Analysis, NMO & Stacking (``NMOCorrectionSim``)
-  10. "Are We Happy Now? NO — Anticlines & Synclines Look Bigger/Smaller!" ->
+  09. "Are We Happy Now? NO — Heavy Noise!" -> Multi-Angle Photographs (``AreWeHappyNoiseBridge``)
+  10. Multi-Angle CMP Illumination, Velocity Analysis, NMO & Stacking (``NMOCorrectionSim``)
+  11. "Are We Happy Now? NO — Anticlines & Synclines Look Bigger/Smaller!" ->
       Move Traces to True Locations: Migration (``AreWeHappyMigrationBridge``)
-  11. Seismic Migration & 2D Reverse Time Migration (``SeismicMigrationSim``)
-  12. "Are We Happy Now? YES!" -> Finished Seismic Survey Section (``AreWeHappyFinalSurvey``)
+  12. Seismic Migration & 2D Reverse Time Migration (``SeismicMigrationSim``)
+  13. "Are We Happy Now? YES!" -> Finished Seismic Survey Section (``AreWeHappyFinalSurvey``)
 
 Render the complete presentation:
     manim -qh seismic_presentation.py SeismicVideoPresentation
     manim -pql seismic_presentation.py SeismicVideoPresentation
 
 Or render any individual paced part standalone:
-    manim -qh seismic_presentation.py Part01WaveEquation
-    manim -qh seismic_presentation.py Part12FinishedSurveyFinale
+    manim -qh seismic_presentation.py Part01AcousticWaveQuestion
+    manim -qh seismic_presentation.py Part13FinishedSurveyFinale
 """
 
 from dataclasses import dataclass
@@ -33,6 +35,7 @@ from typing import Type
 from manim import *
 import numpy as np
 
+from acoustic_wave_question_sim import AcousticWaveQuestionSim
 from acoustic_derivation_sim import MassSpringToAcousticWave
 from Grid2DOscillation import Grid2DOscillation
 from marine_acquisition_black_box_sim import MarineAcquisitionBlackBox
@@ -66,7 +69,7 @@ BETWEEN_PARTS_PAUSE = 1.0    # Clean breathing beat on dark background between p
 
 
 # =============================================================================
-# ORDERED 12-PART STORYLINE METADATA
+# ORDERED 13-PART STORYLINE METADATA
 # =============================================================================
 @dataclass(frozen=True)
 class StoryPartSpec:
@@ -77,18 +80,19 @@ class StoryPartSpec:
 
 
 STORY_PARTS: tuple[StoryPartSpec, ...] = (
-    StoryPartSpec(1, "Pure Wave Equation Derivation", MassSpringToAcousticWave),
-    StoryPartSpec(2, "2D Mass-Spring Grid Wave Propagation", Grid2DOscillation),
-    StoryPartSpec(3, "Marine Seismic Acquisition & Recorded Trace Box", MarineAcquisitionBlackBox),
-    StoryPartSpec(4, "Two Approaches to Recorded Traces (Wave Eq vs. Tomography)", TwoTraceApproaches),
-    StoryPartSpec(5, "Reflectivity, Two Missing Pieces & The Well Location", ImpedanceToReflectivity),
-    StoryPartSpec(6, "Deriving the Reflectivity Series from Well Logs", WellLogsToVelocityAndWave),
-    StoryPartSpec(7, "Source Pulse Importance, Well Tie & Full-Survey Reflectivity", WellTieSourceExtraction),
-    StoryPartSpec(8, "Are We Happy Now? No — Heavy Noise & Multi-Angle Photos", AreWeHappyNoiseBridge),
-    StoryPartSpec(9, "NMO Velocity Analysis, Flattening & Stacking Out Noise", NMOCorrectionSim),
-    StoryPartSpec(10, "Are We Happy Now? No — Anticline/Syncline Distortion & Migration", AreWeHappyMigrationBridge),
-    StoryPartSpec(11, "Seismic Migration & 2D Reverse Time Migration", SeismicMigrationSim),
-    StoryPartSpec(12, "Are We Happy Now? Yes — Finished Seismic Survey Section", AreWeHappyFinalSurvey, end_hold=6.0),
+    StoryPartSpec(1, "Acoustic Waves: Speaking Person, Distance R, Time T & The Wave Equation", AcousticWaveQuestionSim),
+    StoryPartSpec(2, "Pure Wave Equation Derivation", MassSpringToAcousticWave),
+    StoryPartSpec(3, "2D Mass-Spring Grid Wave Propagation", Grid2DOscillation),
+    StoryPartSpec(4, "Marine Seismic Acquisition & Recorded Trace Box", MarineAcquisitionBlackBox),
+    StoryPartSpec(5, "Two Approaches to Recorded Traces (Wave Eq vs. Tomography)", TwoTraceApproaches),
+    StoryPartSpec(6, "Reflectivity, Two Missing Pieces & The Well Location", ImpedanceToReflectivity),
+    StoryPartSpec(7, "Deriving the Reflectivity Series from Well Logs", WellLogsToVelocityAndWave),
+    StoryPartSpec(8, "Source Pulse Importance, Well Tie & Full-Survey Reflectivity", WellTieSourceExtraction),
+    StoryPartSpec(9, "Are We Happy Now? No — Heavy Noise & Multi-Angle Photos", AreWeHappyNoiseBridge),
+    StoryPartSpec(10, "NMO Velocity Analysis, Flattening & Stacking Out Noise", NMOCorrectionSim),
+    StoryPartSpec(11, "Are We Happy Now? No — Anticline/Syncline Distortion & Migration", AreWeHappyMigrationBridge),
+    StoryPartSpec(12, "Seismic Migration & 2D Reverse Time Migration", SeismicMigrationSim),
+    StoryPartSpec(13, "Are We Happy Now? Yes — Finished Seismic Survey Section", AreWeHappyFinalSurvey, end_hold=6.0),
 )
 
 
@@ -226,7 +230,7 @@ class PacedPresentationBase(Scene):
 # FULL END-TO-END PRESENTATION SCENE
 # =============================================================================
 class SeismicVideoPresentation(PacedPresentationBase):
-    """Complete 12-part live-narration video presentation."""
+    """Complete 13-part live-narration video presentation."""
 
     def construct(self):
         total = len(STORY_PARTS)
@@ -238,61 +242,66 @@ class SeismicVideoPresentation(PacedPresentationBase):
 # =============================================================================
 # INDIVIDUAL PACED STORY-PART SCENES (OPTIONAL STANDALONE RENDERING)
 # =============================================================================
-class Part01WaveEquation(PacedPresentationBase):
+class Part01AcousticWaveQuestion(PacedPresentationBase):
     def construct(self):
         self.run_story_part(STORY_PARTS[0], clear_after=False)
 
 
-class Part02Grid2DOscillation(PacedPresentationBase):
+class Part02WaveEquation(PacedPresentationBase):
     def construct(self):
         self.run_story_part(STORY_PARTS[1], clear_after=False)
 
 
-class Part03MarineAcquisition(PacedPresentationBase):
+class Part03Grid2DOscillation(PacedPresentationBase):
     def construct(self):
         self.run_story_part(STORY_PARTS[2], clear_after=False)
 
 
-class Part04TwoApproaches(PacedPresentationBase):
+class Part04MarineAcquisition(PacedPresentationBase):
     def construct(self):
         self.run_story_part(STORY_PARTS[3], clear_after=False)
 
 
-class Part05ReflectivityAndMissingPieces(PacedPresentationBase):
+class Part05TwoApproaches(PacedPresentationBase):
     def construct(self):
         self.run_story_part(STORY_PARTS[4], clear_after=False)
 
 
-class Part06WellLogsToReflectivity(PacedPresentationBase):
+class Part06ReflectivityAndMissingPieces(PacedPresentationBase):
     def construct(self):
         self.run_story_part(STORY_PARTS[5], clear_after=False)
 
 
-class Part07SourcePulseAndWellTie(PacedPresentationBase):
+class Part07WellLogsToReflectivity(PacedPresentationBase):
     def construct(self):
         self.run_story_part(STORY_PARTS[6], clear_after=False)
 
 
-class Part08AreWeHappyNoise(PacedPresentationBase):
+class Part08SourcePulseAndWellTie(PacedPresentationBase):
     def construct(self):
         self.run_story_part(STORY_PARTS[7], clear_after=False)
 
 
-class Part09NMOCorrectionAndStack(PacedPresentationBase):
+class Part09AreWeHappyNoise(PacedPresentationBase):
     def construct(self):
         self.run_story_part(STORY_PARTS[8], clear_after=False)
 
 
-class Part10AreWeHappyMigration(PacedPresentationBase):
+class Part10NMOCorrectionAndStack(PacedPresentationBase):
     def construct(self):
         self.run_story_part(STORY_PARTS[9], clear_after=False)
 
 
-class Part11SeismicMigration(PacedPresentationBase):
+class Part11AreWeHappyMigration(PacedPresentationBase):
     def construct(self):
         self.run_story_part(STORY_PARTS[10], clear_after=False)
 
 
-class Part12FinishedSurveyFinale(PacedPresentationBase):
+class Part12SeismicMigration(PacedPresentationBase):
     def construct(self):
         self.run_story_part(STORY_PARTS[11], clear_after=False)
+
+
+class Part13FinishedSurveyFinale(PacedPresentationBase):
+    def construct(self):
+        self.run_story_part(STORY_PARTS[12], clear_after=False)

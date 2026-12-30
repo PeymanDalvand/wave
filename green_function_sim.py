@@ -309,6 +309,9 @@ class GreenFunctionSeismicSim(Scene):
         self.act_1_harmonic_pulse_two_layer_vector_field()
         self._clear_stage()
 
+        self.act_2a_how_greens_function_is_generated()
+        self._clear_stage()
+
         self.act_2_single_dirac_delta_greens_function()
         self._clear_stage()
 
@@ -567,18 +570,22 @@ class GreenFunctionSeismicSim(Scene):
     # -------------------------------------------------------------------------
     def act_1_harmonic_pulse_two_layer_vector_field(self):
         title = self._fit_text(
-            "1. Vector Wavefield  u(x, t)  in a 2-Layer Seismic Medium", 27, BLUE_B
-        ).to_edge(UP, buff=0.18)
-        subtitle = self._fit_text(
-            "A harmonic pulse shakes a 2-layer Earth — every arrow on the grid shows the local displacement vector u(x, t)!",
-            15,
-            GREY_B,
-            max_width=12.6,
+            "1. Vector Wavefield  u(x, t)  in a 2-Layer Seismic Medium", 26, BLUE_B
+        ).to_edge(UP, buff=0.16)
+        subtitle = MathTex(
+            r"\rho(\mathbf{x})\,\frac{\partial^2 \mathbf{u}}{\partial t^2}"
+            r"\;-\; \nabla\!\Big(\kappa(\mathbf{x})\,\nabla \cdot \mathbf{u}\Big)"
+            r"\;=\; -\nabla\!\Big[\delta(\mathbf{x} - \mathbf{x}_s)\,s(t)\Big],"
+            r"\qquad \kappa(\mathbf{x}) = \rho(\mathbf{x})\,c(\mathbf{x})^2",
+            font_size=21,
+            color=YELLOW_C,
         ).next_to(title, DOWN, buff=0.08)
+        if subtitle.width > 12.5:
+            subtitle.scale_to_fit_width(12.5)
 
         eng = self.engine
-        py = -0.34
-        ph = 3.24
+        py = -0.42
+        ph = 3.12
 
         # Left Panel: Harmonic Source Signal s(t) + Vector Polarity Legend
         s_cx, s_w = -4.72, 3.45
@@ -712,24 +719,210 @@ class GreenFunctionSeismicSim(Scene):
         self.wait(2.2)
 
     # -------------------------------------------------------------------------
-    # ACT 2: Single Dirac Delta at a Random Position -> Green's Function G(x, t)
+    # ACT 2A: How the Green's Function Impulse Response G(x, t; x_s) Is Generated
+    # -------------------------------------------------------------------------
+    def act_2a_how_greens_function_is_generated(self):
+        title = self._fit_text(
+            "2A. How Is the Green's Function  G(x, t; x_s)  Generated?", 26, BLUE_B
+        ).to_edge(UP, buff=0.18)
+
+        # Top Card: Governing 2-Layer Impulse PDE
+        top_cy = 2.34
+        top_card = RoundedRectangle(
+            width=12.2,
+            height=1.28,
+            corner_radius=0.10,
+            fill_color="#101928",
+            fill_opacity=0.96,
+            stroke_color=YELLOW_C,
+            stroke_width=1.9,
+        ).move_to([0.0, top_cy, 0.0])
+        top_hdr = self._fit_text(
+            "1. Replace Source s(t) With a Unit Dirac Impulse at x_s in the 2-Layer Wave Equation:",
+            14,
+            YELLOW_C,
+            max_width=11.7,
+        ).move_to([0.0, top_cy + 0.38, 0.0])
+        top_pde = MathTex(
+            r"\rho(\mathbf{x})\,\frac{\partial^2 \mathbf{G}}{\partial t^2}"
+            r"\;-\; \nabla\!\Big(\kappa(\mathbf{x})\,\nabla \cdot \mathbf{G}\Big)"
+            r"\;=\; -\nabla\!\Big[\delta(\mathbf{x} - \mathbf{x}_s)\,\delta(t - t_0)\Big],"
+            r"\qquad \mathbf{G}(\mathbf{x}, t;\, \mathbf{x}_s) = (G_x,\, G_z)",
+            font_size=23,
+            color=WHITE,
+        ).move_to([0.0, top_cy - 0.18, 0.0])
+        if top_pde.width > 11.7:
+            top_pde.scale_to_fit_width(11.7)
+
+        # Bottom-Left Card: 2D Cylindrical Analytical Green's Function vs. 2-Layer Decomposition
+        mid_cy = -0.44
+        card_w, card_h = 5.88, 3.12
+        l_cx, r_cx = -3.16, 3.16
+
+        l_card = RoundedRectangle(
+            width=card_w,
+            height=card_h,
+            corner_radius=0.10,
+            fill_color="#0E1A24",
+            fill_opacity=0.96,
+            stroke_color=TEAL_A,
+            stroke_width=1.9,
+        ).move_to([l_cx, mid_cy, 0.0])
+        l_hdr = self._fit_text(
+            "2. Analytical 2D Green's Kernel vs. 2-Layer Earth", 14, TEAL_A, max_width=5.5
+        ).move_to([l_cx, mid_cy + 1.26, 0.0])
+
+        l_cap1 = self._fit_text(
+            "In Uniform Layer 1 (before hitting boundary,  r = |x - x_s|):",
+            11,
+            GREY_A,
+            max_width=5.5,
+        ).move_to([l_cx, mid_cy + 0.88, 0.0])
+        l_g2d = MathTex(
+            r"g_{\text{2D}}(r, t) \;=\; \frac{H\!\left(t - r / c_1\right)}{2\pi c_1 \sqrt{t^2 - (r / c_1)^2}}",
+            font_size=22,
+            color=WHITE,
+        ).move_to([l_cx, mid_cy + 0.34, 0.0])
+        if l_g2d.width > 5.4:
+            l_g2d.scale_to_fit_width(5.4)
+
+        l_div = Line(
+            [l_cx - 2.60, mid_cy - 0.16, 0.0],
+            [l_cx + 2.60, mid_cy - 0.16, 0.0],
+            stroke_color=GREY_C,
+            stroke_width=1.1,
+            stroke_opacity=0.5,
+        )
+        l_cap2 = self._fit_text(
+            "Across the 2-Layer Boundary (c1 = 2.0 km/s  -->  c2 = 3.5 km/s):",
+            11,
+            ORANGE,
+            max_width=5.5,
+        ).move_to([l_cx, mid_cy - 0.42, 0.0])
+        l_split = MathTex(
+            r"\mathbf{G}(\mathbf{x}, t) \;=\; \mathbf{G}_{\text{direct}}(c_1)"
+            r"\;+\; R_{12}\,\mathbf{G}_{\text{refl}}(c_1)"
+            r"\;+\; T_{12}\,\mathbf{G}_{\text{refr}}(c_2)",
+            font_size=19,
+            color=YELLOW_C,
+        ).move_to([l_cx, mid_cy - 0.84, 0.0])
+        if l_split.width > 5.5:
+            l_split.scale_to_fit_width(5.5)
+        l_note = self._fit_text(
+            "No closed-form formula in 2 layers -> solved directly on a fine FD grid!",
+            11,
+            GREY_B,
+            max_width=5.5,
+        ).move_to([l_cx, mid_cy - 1.28, 0.0])
+
+        # Bottom-Right Card: Exact Staggered-Grid Velocity-Pressure Solver Generating G(x, t)
+        r_card = RoundedRectangle(
+            width=card_w,
+            height=card_h,
+            corner_radius=0.10,
+            fill_color="#0F2019",
+            fill_opacity=0.96,
+            stroke_color=GREEN_B,
+            stroke_width=1.9,
+        ).move_to([r_cx, mid_cy, 0.0])
+        r_hdr = self._fit_text(
+            "3. Staggered-Grid Solver Generating G(x, t) in Code", 14, GREEN_B, max_width=5.5
+        ).move_to([r_cx, mid_cy + 1.26, 0.0])
+
+        r_cap1 = self._fit_text(
+            "Step A — Band-Limited Grid Dirac Impulse (dispersion-free, zero wake):",
+            11,
+            YELLOW_C,
+            max_width=5.5,
+        ).move_to([r_cx, mid_cy + 0.88, 0.0])
+        r_delta = MathTex(
+            r"\delta_\sigma(\mathbf{x}-\mathbf{x}_s)\,\delta_\tau(t-t_0),"
+            r"\qquad \delta_\tau(\tau) = (1 - 2\tau^2)\,e^{-\tau^2}",
+            font_size=19,
+            color=WHITE,
+        ).move_to([r_cx, mid_cy + 0.44, 0.0])
+        if r_delta.width > 5.45:
+            r_delta.scale_to_fit_width(5.45)
+
+        r_cap2 = self._fit_text(
+            "Step B — 2D Velocity-Pressure Leapfrog & Displacement Integral:",
+            11,
+            BLUE_B,
+            max_width=5.5,
+        ).move_to([r_cx, mid_cy - 0.04, 0.0])
+        r_vp = MathTex(
+            r"\rho(\mathbf{x})\,\frac{\partial \mathbf{v}}{\partial t} = -\nabla p,"
+            r"\qquad \frac{\partial p}{\partial t} = -\kappa(\mathbf{x})\,\nabla \cdot \mathbf{v} + \delta_\sigma \delta_\tau",
+            font_size=19,
+            color=WHITE,
+        ).move_to([r_cx, mid_cy - 0.50, 0.0])
+        if r_vp.width > 5.5:
+            r_vp.scale_to_fit_width(5.5)
+
+        r_int = MathTex(
+            r"\mathbf{G}(\mathbf{x}, t;\, \mathbf{x}_s) \;=\; \int_0^t \mathbf{v}(\mathbf{x}, t')\,dt'",
+            font_size=23,
+            color=GREEN_B,
+        ).move_to([r_cx, mid_cy - 1.12, 0.0])
+
+        takeaway = self._fit_text(
+            "Simulating this unit Dirac kick ONCE records the full 2-layer vector Green's Function G(x, t; x_s)!",
+            16,
+            YELLOW_C,
+            max_width=12.5,
+        ).move_to([0.0, -3.32, 0.0])
+        takeaway_box = SurroundingRectangle(
+            takeaway, color=YELLOW_C, buff=0.12, corner_radius=0.08, stroke_width=1.7
+        )
+
+        self.play(Write(title), run_time=0.8)
+        self.play(FadeIn(top_card), FadeIn(top_hdr), Write(top_pde), run_time=1.3)
+        self.play(
+            FadeIn(l_card),
+            FadeIn(l_hdr),
+            FadeIn(l_cap1),
+            FadeIn(l_g2d),
+            Create(l_div),
+            FadeIn(l_cap2),
+            FadeIn(l_split),
+            FadeIn(l_note),
+            run_time=1.3,
+        )
+        self.play(
+            FadeIn(r_card),
+            FadeIn(r_hdr),
+            FadeIn(r_cap1),
+            FadeIn(r_delta),
+            FadeIn(r_cap2),
+            FadeIn(r_vp),
+            FadeIn(r_int, scale=1.06),
+            run_time=1.3,
+        )
+        self.play(FadeIn(takeaway), Create(takeaway_box), run_time=0.9)
+        self.wait(2.6)
+
+    # -------------------------------------------------------------------------
+    # ACT 2B: Single Dirac Delta at a Random Position -> Live G(x, t; x_s)
     # -------------------------------------------------------------------------
     def act_2_single_dirac_delta_greens_function(self):
         title = self._fit_text(
-            "2. Single Dirac Delta at Position x_s  -->  The Green's Function  G(x, t)", 26, BLUE_B
+            "2B. Firing One Dirac Delta at x_s  -->  Live Green's Function  G(x, t)", 26, BLUE_B
         ).to_edge(UP, buff=0.16)
         eq_sub = MathTex(
-            r"\text{Unit Impulse at } \mathbf{x}_s:\quad s(t) = \delta(t - t_0)"
-            r"\quad\Longrightarrow\quad \mathbf{u}(\mathbf{x}, t) \;=\; \mathbf{G}(\mathbf{x}, t;\, \mathbf{x}_s)",
-            font_size=23,
+            r"\rho(\mathbf{x})\,\partial_t \mathbf{v} = -\nabla p,\quad"
+            r"\partial_t p = -\kappa(\mathbf{x})\,\nabla\cdot\mathbf{v} + \delta(\mathbf{x}-\mathbf{x}_s)\,\delta(t-t_0)"
+            r"\quad\Longrightarrow\quad \mathbf{G}(\mathbf{x}, t;\, \mathbf{x}_s) = \int_0^t \mathbf{v}\,dt'",
+            font_size=20,
             color=YELLOW_C,
         ).next_to(title, DOWN, buff=0.08)
+        if eq_sub.width > 12.6:
+            eq_sub.scale_to_fit_width(12.6)
 
         eng = self.engine
         py = -0.42
         ph = 3.12
 
-        # Left Panel: Single Dirac Delta Source Plot
+        # Left Panel: Single Dirac Delta Source Plot + Compact Green's Function Formula Box
         s_cx, s_w = -4.72, 3.45
         s_card = RoundedRectangle(
             width=s_w,
@@ -740,35 +933,60 @@ class GreenFunctionSeismicSim(Scene):
             stroke_color=RED_B,
             stroke_width=1.9,
         ).move_to([s_cx, py, 0.0])
-        s_hdr = self._fit_text("DIRAC DELTA  delta(t - t0)", 14, RED_B, max_width=3.2).move_to(
-            [s_cx, py + 1.26, 0.0]
+        s_hdr = self._fit_text("DIRAC SOURCE  delta(t - t0)", 14, RED_B, max_width=3.2).move_to(
+            [s_cx, py + 1.30, 0.0]
         )
-        s_sub = self._fit_text("One sharp unit kick at random spot x_s", 11, GREY_B, max_width=3.2).move_to(
-            [s_cx, py + 1.00, 0.0]
+        s_sub = self._fit_text("Unit impulse injected at random spot x_s", 11, GREY_B, max_width=3.2).move_to(
+            [s_cx, py + 1.05, 0.0]
         )
 
         ax_l, ax_r = s_cx - 1.42, s_cx + 1.48
-        ax_y0 = py - 0.16
+        ax_y0 = py + 0.14
         s_axis = Line([ax_l, ax_y0, 0], [ax_r, ax_y0, 0], color=GREY_B, stroke_width=1.4)
-        s_t_lbl = self._fit_text("Time t --->", 10, GREY_A).move_to([s_cx + 0.95, ax_y0 - 0.36, 0.0])
+        s_t_lbl = self._fit_text("Time t --->", 10, GREY_A).move_to([s_cx + 0.95, ax_y0 - 0.22, 0.0])
 
         x_spike = ax_l + (eng.dirac1_step / (eng.nt_act2 - 1.0)) * (ax_r - ax_l)
-        dirac_stem = self._make_dirac_stem(x_spike, ax_y0, ax_y0 + 0.92, YELLOW_C, sw=3.2)
-        spike_lbl = MathTex(r"\delta(t - t_0)", font_size=20, color=YELLOW_C).next_to(
+        dirac_stem = self._make_dirac_stem(x_spike, ax_y0, ax_y0 + 0.68, YELLOW_C, sw=3.2)
+        spike_lbl = MathTex(r"\delta(t - t_0)", font_size=19, color=YELLOW_C).next_to(
             dirac_stem, RIGHT, buff=0.10
         )
 
         s_vline = Line(
-            [ax_l, ax_y0 - 0.24, 0.0],
-            [ax_l, ax_y0 + 1.02, 0.0],
+            [ax_l, ax_y0 - 0.16, 0.0],
+            [ax_l, ax_y0 + 0.74, 0.0],
             stroke_color=RED_B,
             stroke_width=1.6,
             stroke_opacity=0.8,
         )
 
-        note_badge = self._make_badge(
-            "Earth's Impulse Fingerprint!", TEAL_A, fill_col="#0D2226", font_size=12, max_w=3.1
-        ).move_to([s_cx, py - 1.08, 0.0])
+        # Compact Green's Function Generator Reference Box pinned inside Left Panel!
+        gen_box = RoundedRectangle(
+            width=3.18,
+            height=1.06,
+            corner_radius=0.07,
+            fill_color="#0A131F",
+            fill_opacity=0.95,
+            stroke_color=TEAL_B,
+            stroke_width=1.3,
+        ).move_to([s_cx, py - 0.93, 0.0])
+        gen_t1 = self._fit_text("Generated Green's Kernel:", 11, TEAL_A, max_width=2.95).move_to(
+            [s_cx, py - 0.56, 0.0]
+        )
+        gen_eq1 = MathTex(
+            r"g_{\text{2D}}(r,t) = \frac{H(t - r/c_1)}{2\pi c_1\sqrt{t^2 - r^2/c_1^2}}",
+            font_size=17,
+            color=WHITE,
+        ).move_to([s_cx, py - 0.90, 0.0])
+        if gen_eq1.width > 2.98:
+            gen_eq1.scale_to_fit_width(2.98)
+        gen_eq2 = MathTex(
+            r"\mathbf{G} = \mathbf{G}_{\text{dir}} + R_{12}\mathbf{G}_{\text{refl}} + T_{12}\mathbf{G}_{\text{refr}}",
+            font_size=16,
+            color=YELLOW_C,
+        ).move_to([s_cx, py - 1.28, 0.0])
+        if gen_eq2.width > 2.98:
+            gen_eq2.scale_to_fit_width(2.98)
+        note_badge = VGroup(gen_box, gen_t1, gen_eq1, gen_eq2)
 
         # Right Panel: 2-Layer Vector Grid with Off-Center Dirac Source x_s
         vp = self._build_two_layer_vector_viewport(
@@ -795,7 +1013,7 @@ class GreenFunctionSeismicSim(Scene):
                 vp, eng.u_act2[it], eng.pol_act2[it], eng.umax_act2, eng.pmax_act2
             )
             cx_t = ax_l + (it / (eng.nt_act2 - 1.0)) * (ax_r - ax_l)
-            s_vline.put_start_and_end_on([cx_t, ax_y0 - 0.24, 0.0], [cx_t, ax_y0 + 1.02, 0.0])
+            s_vline.put_start_and_end_on([cx_t, ax_y0 - 0.16, 0.0], [cx_t, ax_y0 + 0.74, 0.0])
 
             flash = float(np.exp(-(((it - eng.dirac1_step) / 7.0) ** 2)))
             vp["src_ring"].set_stroke(width=2.0 + 2.5 * flash, opacity=0.35 + 0.65 * flash)
@@ -829,10 +1047,10 @@ class GreenFunctionSeismicSim(Scene):
 
         # Highlight Reflected Ring in Layer 1 & Faster Refracted Ring in Layer 2!
         refl_badge = self._make_badge(
-            "Reflected Ring (Layer 1)", YELLOW_C, fill_col="#231D0E", font_size=11, max_w=2.5
+            "Reflected Ring: R_12 * G_refl", YELLOW_C, fill_col="#231D0E", font_size=11, max_w=2.7
         ).move_to([2.55, py + 0.88, 0.0])
         tran_badge = self._make_badge(
-            "Faster Refracted Ring (Layer 2)", ORANGE, fill_col="#24160D", font_size=11, max_w=2.9
+            "Refracted Ring: T_12 * G_refr", ORANGE, fill_col="#24160D", font_size=11, max_w=2.8
         ).move_to([2.35, py - 1.18, 0.0])
 
         self.play(FadeIn(refl_badge, scale=1.08), FadeIn(tran_badge, scale=1.08), run_time=0.75)
